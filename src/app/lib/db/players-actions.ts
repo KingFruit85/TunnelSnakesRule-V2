@@ -9,13 +9,14 @@
 // `import "server-only"`. This file must NOT `import "server-only"` itself;
 // the "use server" directive already guarantees server-only execution, and
 // mixing both is what caused the original break.
-import { and, eq } from "drizzle-orm";
+import { and, eq, notInArray } from "drizzle-orm";
 import { v4 as uuidv4 } from "uuid";
 import { revalidatePath } from "next/cache";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { db } from "@/db/client";
-import { players, clubMembers, joinRequests, clubs } from "@/db/schema";
+import { players, clubMembers, joinRequests, clubs, leaderboardResults, teamResults, outcomeResults } from "@/db/schema";
 import { findPlayerByExternalId, ensurePlayerProfile } from "./players";
+import { checkIfPlayerIsClubOwner } from "./clubs";
 
 export async function addNewPlayer(formData: FormData) {
   const { userId } = await auth();
@@ -103,4 +104,113 @@ export async function requestAccessToClub(clubId: string) {
   // the caller may never have rendered "/" (see ensurePlayerProfile).
   const player = await ensurePlayerProfile(user);
   await db.insert(joinRequests).values({ id: uuidv4(), playerId: player.id, clubId });
+}
+
+export async function renamePlayer(playerId: string, clubId: string, name: string) {
+  const { userId } = await auth();
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+  const isOwner = await checkIfPlayerIsClubOwner(clubId, userId);
+  if (!isOwner) {
+    throw new Error("Forbidden");
+  }
+  const trimmed = name.trim();
+  if (!trimmed) {
+    throw new Error("Player name cannot be empty");
+  }
+  await db.update(players).set({ name: trimmed }).where(eq(players.id, playerId));
+  revalidatePath("/players");
+}
+
+// Moves every result row and club membership from `fromId` to `toId`, then
+// deletes `fromId`. A result-table row only moves when `toId` doesn't
+// already have a row for that same play - the three result tables' primary
+// key is (playId, playerId), so a straight bulk UPDATE would throw a PK
+// violation on any play where both players were recorded. Those rows are
+// left on `fromId` and reported instead, rather than silently dropped or
+// aborting the whole merge.
+async function reassignResultRows(
+  table: typeof leaderboardResults | typeof teamResults | typeof outcomeResults,
+  fromId: string,
+  toId: string
+) {
+  const collidingPlayIds = db
+    .select({ playId: table.playId })
+    .from(table)
+    .where(eq(table.playerId, toId));
+
+  await db
+    .update(table)
+    .set({ playerId: toId })
+    .where(and(eq(table.playerId, fromId), notInArray(table.playId, collidingPlayIds)));
+}
+
+async function countRemaining(
+  table: typeof leaderboardResults | typeof teamResults | typeof outcomeResults,
+  playerId: string
+) {
+  const rows = await db.select({ playId: table.playId }).from(table).where(eq(table.playerId, playerId));
+  return rows.length;
+}
+
+export async function mergePlayer(fromId: string, toId: string, clubId: string) {
+  const { userId } = await auth();
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+  if (fromId === toId) {
+    throw new Error("Cannot merge a player into themself");
+  }
+  const isOwner = await checkIfPlayerIsClubOwner(clubId, userId);
+  if (!isOwner) {
+    throw new Error("Forbidden");
+  }
+
+  await reassignResultRows(leaderboardResults, fromId, toId);
+  await reassignResultRows(teamResults, fromId, toId);
+  await reassignResultRows(outcomeResults, fromId, toId);
+
+  const remaining =
+    (await countRemaining(leaderboardResults, fromId)) +
+    (await countRemaining(teamResults, fromId)) +
+    (await countRemaining(outcomeResults, fromId));
+
+  if (remaining > 0) {
+    throw new Error(
+      `${remaining} result row(s) couldn't be moved because "${toId}" already has a result for that same play - resolve those manually before merging`
+    );
+  }
+
+  // Move memberships toId doesn't already have; drop the rest (toId already
+  // covers those clubs, so fromId's row there is now redundant).
+  const toClubIds = await db
+    .select({ clubId: clubMembers.clubId })
+    .from(clubMembers)
+    .where(eq(clubMembers.playerId, toId));
+  const toClubIdSet = new Set(toClubIds.map((c) => c.clubId));
+
+  const fromMemberships = await db
+    .select({ clubId: clubMembers.clubId })
+    .from(clubMembers)
+    .where(eq(clubMembers.playerId, fromId));
+
+  for (const membership of fromMemberships) {
+    if (!toClubIdSet.has(membership.clubId)) {
+      await db
+        .update(clubMembers)
+        .set({ playerId: toId })
+        .where(and(eq(clubMembers.playerId, fromId), eq(clubMembers.clubId, membership.clubId)));
+    }
+  }
+  await db.delete(clubMembers).where(eq(clubMembers.playerId, fromId));
+  await db.delete(joinRequests).where(eq(joinRequests.playerId, fromId));
+
+  // clubs.ownerId references players.id and is NOT NULL - if fromId owns a
+  // club, this delete throws a foreign-key violation instead of silently
+  // orphaning that club. That's intentional: an owner merge needs a human
+  // decision (transfer ownership first), not a script guessing for them.
+  await db.delete(players).where(eq(players.id, fromId));
+
+  revalidatePath("/players");
 }

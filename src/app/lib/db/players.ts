@@ -32,6 +32,11 @@ export async function getPlayerById(id: string): Promise<Player> {
   return toPlayer(row);
 }
 
+export async function getAllPlayers(): Promise<Player[]> {
+  const rows = await db.select().from(players);
+  return rows.map(toPlayer);
+}
+
 export async function getPlayersByIds(ids: string[]): Promise<Player[]> {
   if (ids.length === 0) {
     return [];
