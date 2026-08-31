@@ -102,9 +102,14 @@ export default async function ClubDetailPage({ params }: { params: Promise<{ clu
       <SectionHeader
         label={`Games (${games.length})`}
         action={
-          <LinkButton href={`/clubs/${clubId}/games/new`} variant="secondary" compact>
-            Add game
-          </LinkButton>
+          <div className="flex items-center gap-2">
+            <LinkButton href={`/clubs/${clubId}/games`} variant="secondary" compact>
+              View all
+            </LinkButton>
+            <LinkButton href={`/clubs/${clubId}/games/new`} variant="secondary" compact>
+              Add game
+            </LinkButton>
+          </div>
         }
       />
       {games.length === 0 && (
