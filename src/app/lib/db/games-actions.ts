@@ -3,14 +3,16 @@
 //
 // Every Server Action for the games/catalog domain. Split out of games.ts -
 // see the header comment in players.ts for why. Must NOT `import "server-only"`.
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 import { v4 as uuidv4 } from "uuid";
 import { auth } from "@clerk/nextjs/server";
 import { db } from "@/db/client";
-import { games, clubGameVariants } from "@/db/schema";
+import { games, clubGameVariants, plays } from "@/db/schema";
 import { WIN_CONDITION_UI_TO_DB, SCORING_DIRECTION_UI_TO_DB } from "./games";
 import { checkIfPlayerIsClubMember } from "./players";
+import { checkIfPlayerIsClubOwner } from "./clubs";
 
 export async function addNewBoardGame(formData: FormData) {
   const name = formData.get("gameName")?.toString();
@@ -78,4 +80,67 @@ export async function addNewBoardGame(formData: FormData) {
   }
 
   redirect(`/clubs/${clubId}`);
+}
+
+export async function renameGame(gameId: string, clubId: string, name: string) {
+  const { userId } = await auth();
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+  const isOwner = await checkIfPlayerIsClubOwner(clubId, userId);
+  if (!isOwner) {
+    throw new Error("Forbidden");
+  }
+  const trimmed = name.trim();
+  if (!trimmed) {
+    throw new Error("Game name cannot be empty");
+  }
+  await db.update(games).set({ name: trimmed }).where(eq(games.id, gameId));
+  revalidatePath(`/clubs/${clubId}/games`);
+}
+
+export async function mergeGame(fromId: string, toId: string, clubId: string) {
+  const { userId } = await auth();
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+  if (fromId === toId) {
+    throw new Error("Cannot merge a game into itself");
+  }
+  const isOwner = await checkIfPlayerIsClubOwner(clubId, userId);
+  if (!isOwner) {
+    throw new Error("Forbidden");
+  }
+
+  // plays.gameId is a plain foreign key (not part of a composite primary
+  // key), so every play can move over in one statement - no collision to
+  // guard against, unlike club_game_variants below.
+  await db.update(plays).set({ gameId: toId }).where(eq(plays.gameId, fromId));
+
+  // club_game_variants' primary key is (clubId, gameId) - only move a
+  // variant into a (club, toId) pair that doesn't already have one; leave
+  // (then drop) the rest rather than erroring the whole merge.
+  const toVariantClubIds = await db
+    .select({ clubId: clubGameVariants.clubId })
+    .from(clubGameVariants)
+    .where(eq(clubGameVariants.gameId, toId));
+  const toVariantClubIdSet = new Set(toVariantClubIds.map((v) => v.clubId));
+
+  const fromVariants = await db
+    .select({ clubId: clubGameVariants.clubId })
+    .from(clubGameVariants)
+    .where(eq(clubGameVariants.gameId, fromId));
+
+  for (const variant of fromVariants) {
+    if (!toVariantClubIdSet.has(variant.clubId)) {
+      await db
+        .update(clubGameVariants)
+        .set({ gameId: toId })
+        .where(and(eq(clubGameVariants.gameId, fromId), eq(clubGameVariants.clubId, variant.clubId)));
+    }
+  }
+  await db.delete(clubGameVariants).where(eq(clubGameVariants.gameId, fromId));
+  await db.delete(games).where(eq(games.id, fromId));
+
+  revalidatePath(`/clubs/${clubId}/games`);
 }
