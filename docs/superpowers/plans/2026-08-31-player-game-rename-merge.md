@@ -17,21 +17,11 @@
 ### Task 1: Player rename + merge
 
 **Files:**
-- Modify: `src/app/lib/db/players.ts` (add `getAllPlayers`)
 - Modify: `src/app/lib/db/players-actions.ts` (add `renamePlayer`, `mergePlayer`)
 
-- [ ] **Step 1: Add `getAllPlayers` to `players.ts`**
+No changes needed to `players.ts` — the merge-target picker (Task 4) is scoped to the current club's own member list rather than a global player list, so no new read function is needed here.
 
-Add below the existing `getPlayerById` (`src/app/lib/db/players.ts:27-33`) — needed so the merge UI can offer every player as a merge target, not just the current club's members:
-
-```ts
-export async function getAllPlayers(): Promise<Player[]> {
-  const rows = await db.select().from(players);
-  return rows.map(toPlayer);
-}
-```
-
-- [ ] **Step 2: Extend the imports in `players-actions.ts`**
+- [ ] **Step 1: Extend the imports in `players-actions.ts`**
 
 Change line 12 and the schema import on line 17:
 
@@ -49,7 +39,7 @@ Add a new import for the owner check (`checkIfPlayerIsClubOwner` lives in `clubs
 import { checkIfPlayerIsClubOwner } from "./clubs";
 ```
 
-- [ ] **Step 3: Add `renamePlayer`**
+- [ ] **Step 2: Add `renamePlayer`**
 
 Append to `src/app/lib/db/players-actions.ts`:
 
@@ -85,7 +75,7 @@ export async function renamePlayer(playerId: string, clubId: string, name: strin
 }
 ```
 
-- [ ] **Step 4: Add `mergePlayer`**
+- [ ] **Step 3: Add `mergePlayer`**
 
 Append below it:
 
@@ -144,6 +134,23 @@ export async function mergePlayer(fromId: string, toId: string, clubId: string) 
     throw new Error("Forbidden");
   }
 
+  // The neon-http Drizzle driver this app uses has no transaction support
+  // (confirmed: no db.transaction() call exists anywhere in this codebase),
+  // so every statement below commits immediately and independently - a
+  // failure partway through cannot be rolled back. clubs.ownerId -> players
+  // is the only other foreign key referencing a player row, and it's a real
+  // failure mode: club owners are themselves club members (see
+  // clubs-actions.ts), so "merge away a player who happens to own a club"
+  // is a plausible click, not a rare edge case. Checking for it up front,
+  // before any mutating statement runs, turns what would otherwise be a
+  // late FK-violation landmine - one that leaves fromId's results/memberships
+  // already migrated away with no clean retry - into a clean rejection with
+  // zero side effects.
+  const [ownedClub] = await db.select().from(clubs).where(eq(clubs.ownerId, fromId));
+  if (ownedClub) {
+    throw new Error("Cannot merge away a player who owns a club - transfer ownership first");
+  }
+
   await reassignResultRows(leaderboardResults, fromId, toId);
   await reassignResultRows(teamResults, fromId, toId);
   await reassignResultRows(outcomeResults, fromId, toId);
@@ -183,20 +190,20 @@ export async function mergePlayer(fromId: string, toId: string, clubId: string) 
   await db.delete(clubMembers).where(eq(clubMembers.playerId, fromId));
   await db.delete(joinRequests).where(eq(joinRequests.playerId, fromId));
 
-  // clubs.ownerId references players.id and is NOT NULL - if fromId owns a
-  // club, this delete throws a foreign-key violation instead of silently
-  // orphaning that club. That's intentional: an owner merge needs a human
-  // decision (transfer ownership first), not a script guessing for them.
+  // The upfront ownedClub check above already rejects this case before any
+  // write happens, so this FK constraint (clubs.ownerId -> players.id,
+  // NOT NULL) should never actually fire here - kept as a defense-in-depth
+  // backstop, not the primary guard.
   await db.delete(players).where(eq(players.id, fromId));
 
   revalidatePath("/players");
 }
 ```
 
-- [ ] **Step 5: Commit**
+- [ ] **Step 4: Commit**
 
 ```bash
-git add src/app/lib/db/players.ts src/app/lib/db/players-actions.ts
+git add src/app/lib/db/players-actions.ts
 git commit -m "feat: add player rename and merge actions"
 ```
 
@@ -488,7 +495,6 @@ import { auth } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 import { getUsersClubs, resolvePlayerIdByExternalId } from "@/app/lib/db/clubs";
 import { getAllPlayersInClub } from "@/app/lib/db/sessions";
-import { getAllPlayers } from "@/app/lib/db/players";
 import { renamePlayer, mergePlayer } from "@/app/lib/db/players-actions";
 import AppShell from "@/app/ui/ds/AppShell";
 import BottomNav from "@/app/ui/ds/BottomNav";
@@ -501,19 +507,18 @@ export default async function PlayersTabPage() {
   const { userId } = await auth();
   if (!userId) redirect("/");
 
-  const [clubs, viewerPlayerId, allPlayers] = await Promise.all([
+  const [clubs, viewerPlayerId] = await Promise.all([
     getUsersClubs(userId),
     resolvePlayerIdByExternalId(userId),
-    getAllPlayers(),
   ]);
   const perClub = await Promise.all(
-    clubs.map(async (club) => {
-      const members = await getAllPlayersInClub(club.id);
-      return members.map((player) => ({ player, club }));
-    })
+    clubs.map(async (club) => ({ club, members: await getAllPlayersInClub(club.id) }))
   );
-  const rows = perClub.flat();
-  const mergeOptions = allPlayers.map((p) => ({ id: p.id, label: p.name }));
+  // Merge options are scoped to the same club's own roster, not a global
+  // player list - mergePlayer's server-side check requires both sides of a
+  // merge to be members of the requesting club, so offering anything wider
+  // here would just be a picker full of options guaranteed to fail.
+  const rows = perClub.flatMap(({ club, members }) => members.map((player) => ({ player, club, members })));
 
   return (
     <AppShell>
@@ -527,25 +532,30 @@ export default async function PlayersTabPage() {
           <EmptyState title="No players yet" helper="Players will show up here once your clubs have members." />
         ) : (
           <div className="mt-4 border-t-2 border-divider">
-            {rows.map(({ player, club }) => (
-              <div key={`${club.id}-${player.id}`} className="border-b border-divider">
-                <div className="flex flex-wrap items-center gap-3 px-5 py-3">
-                  <InitialSquare label={player.name} size={38} variant="accentTint" />
-                  <span className="flex-1 text-[15px] text-text">{player.name}</span>
-                  <Tag variant="neutral">{club.name}</Tag>
-                  {club.owner === viewerPlayerId && (
-                    <RenameMergeControls
-                      id={player.id}
-                      clubId={club.id}
-                      currentName={player.name}
-                      mergeOptions={mergeOptions}
-                      renameAction={renamePlayer}
-                      mergeAction={mergePlayer}
-                    />
-                  )}
+            {rows.map(({ player, club, members }) => {
+              const mergeOptions = members
+                .filter((m) => m.id !== player.id)
+                .map((m) => ({ id: m.id, label: m.name }));
+              return (
+                <div key={`${club.id}-${player.id}`} className="border-b border-divider">
+                  <div className="flex flex-wrap items-center gap-3 px-5 py-3">
+                    <InitialSquare label={player.name} size={38} variant="accentTint" />
+                    <span className="flex-1 text-[15px] text-text">{player.name}</span>
+                    <Tag variant="neutral">{club.name}</Tag>
+                    {club.owner === viewerPlayerId && (
+                      <RenameMergeControls
+                        id={player.id}
+                        clubId={club.id}
+                        currentName={player.name}
+                        mergeOptions={mergeOptions}
+                        renameAction={renamePlayer}
+                        mergeAction={mergePlayer}
+                      />
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

@@ -190,6 +190,23 @@ export async function mergePlayer(fromId: string, toId: string, clubId: string) 
     throw new Error("Forbidden");
   }
 
+  // The neon-http Drizzle driver this app uses has no transaction support
+  // (confirmed: no db.transaction() call exists anywhere in this codebase),
+  // so every statement below commits immediately and independently - a
+  // failure partway through cannot be rolled back. clubs.ownerId -> players
+  // is the only other foreign key referencing a player row, and it's a real
+  // failure mode: club owners are themselves club members (see
+  // clubs-actions.ts), so "merge away a player who happens to own a club"
+  // is a plausible click, not a rare edge case. Checking for it up front,
+  // before any mutating statement runs, turns what would otherwise be a
+  // late FK-violation landmine - one that leaves fromId's results/memberships
+  // already migrated away with no clean retry - into a clean rejection with
+  // zero side effects.
+  const [ownedClub] = await db.select().from(clubs).where(eq(clubs.ownerId, fromId));
+  if (ownedClub) {
+    throw new Error("Cannot merge away a player who owns a club - transfer ownership first");
+  }
+
   await reassignResultRows(leaderboardResults, fromId, toId);
   await reassignResultRows(teamResults, fromId, toId);
   await reassignResultRows(outcomeResults, fromId, toId);
@@ -229,10 +246,10 @@ export async function mergePlayer(fromId: string, toId: string, clubId: string) 
   await db.delete(clubMembers).where(eq(clubMembers.playerId, fromId));
   await db.delete(joinRequests).where(eq(joinRequests.playerId, fromId));
 
-  // clubs.ownerId references players.id and is NOT NULL - if fromId owns a
-  // club, this delete throws a foreign-key violation instead of silently
-  // orphaning that club. That's intentional: an owner merge needs a human
-  // decision (transfer ownership first), not a script guessing for them.
+  // The upfront ownedClub check above already rejects this case before any
+  // write happens, so this FK constraint (clubs.ownerId -> players.id,
+  // NOT NULL) should never actually fire here - kept as a defense-in-depth
+  // backstop, not the primary guard.
   await db.delete(players).where(eq(players.id, fromId));
 
   revalidatePath("/players");
