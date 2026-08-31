@@ -12,6 +12,8 @@
     "start": "next start",
     "lint": "next lint",
     "seed": "node -r dotenv/config ./scripts/seed.js dotenv_config_path=.env.local",
+    "import:games": "node -r dotenv/config ./scripts/import-games.js dotenv_config_path=.env.local",
+    "import:notebook-results": "node -r dotenv/config ./scripts/import-notebook-results.js dotenv_config_path=.env.local",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:verify": "node -r dotenv/config ./scripts/verify-schema.js dotenv_config_path=.env.local",
