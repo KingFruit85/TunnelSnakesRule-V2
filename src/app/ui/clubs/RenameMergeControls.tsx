@@ -38,8 +38,8 @@ export default function RenameMergeControls({
     try {
       await renameAction(id, clubId, name.trim());
       setOpen(false);
-    } catch {
-      setError("Couldn't save — try again.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't save — try again.");
     } finally {
       setSaving(false);
     }
