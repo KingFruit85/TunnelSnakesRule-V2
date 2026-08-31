@@ -179,15 +179,34 @@ export async function mergePlayer(fromId: string, toId: string, clubId: string) 
   if (!isOwner) {
     throw new Error("Forbidden");
   }
-  // Same cross-tenant scope check as renamePlayer, but for both sides of
-  // the merge - without it, any club owner could merge (and thereby
-  // delete) any player in the system, not just one from their own club.
-  const scopedMemberships = await db
-    .select({ playerId: clubMembers.playerId })
+  // Both sides must be members of the requesting club (same cross-tenant
+  // scope check as renamePlayer - without it, any club owner could merge
+  // any player in the system), AND neither side may belong to any OTHER
+  // club. reassignResultRows/the membership migration below act on a
+  // player's data globally, not scoped to clubId - if fromId or toId also
+  // belonged to some other club, this merge would silently move that
+  // other club's results and delete/migrate its membership row too,
+  // without that club's owner ever being part of this request. Import
+  // cleanup - the actual use case for this feature - virtually always
+  // involves players who only exist in the one club being imported into,
+  // so this doesn't block the common case; it blocks the cross-tenant one.
+  const allMemberships = await db
+    .select({ playerId: clubMembers.playerId, clubId: clubMembers.clubId })
     .from(clubMembers)
-    .where(and(eq(clubMembers.clubId, clubId), inArray(clubMembers.playerId, [fromId, toId])));
-  if (scopedMemberships.length !== 2) {
+    .where(inArray(clubMembers.playerId, [fromId, toId]));
+
+  const bothInThisClub =
+    allMemberships.some((m) => m.playerId === fromId && m.clubId === clubId) &&
+    allMemberships.some((m) => m.playerId === toId && m.clubId === clubId);
+  if (!bothInThisClub) {
     throw new Error("Forbidden");
+  }
+
+  const hasOutsideMembership = allMemberships.some((m) => m.clubId !== clubId);
+  if (hasOutsideMembership) {
+    throw new Error(
+      "Cannot merge players who belong to other clubs - this merge would affect data outside this club"
+    );
   }
 
   // The neon-http Drizzle driver this app uses has no transaction support
