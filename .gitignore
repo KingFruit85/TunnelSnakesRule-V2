@@ -44,3 +44,7 @@ next-env.d.ts
 /.verify-data-layer-out/
 /tsconfig.verify-data-layer.json
 /.verify-data-layer-server-only-stub.js
+
+# notebook OCR import — raw notebook photos and extracted personal data
+/import photos/
+/data/notebook-extracts/
