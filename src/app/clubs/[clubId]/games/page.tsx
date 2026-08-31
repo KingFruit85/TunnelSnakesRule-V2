@@ -23,6 +23,11 @@ export default async function ClubGamesPage({ params }: { params: Promise<{ club
     checkIfPlayerIsClubOwner(clubId, userId),
   ]);
 
+  // Unlike the players page, this offers the full shared catalog as merge
+  // targets, not a club-scoped subset - games are intentionally global, and
+  // mergeGame's own server-side check (rejects merging a game that has a
+  // rule customization belonging to another club) is what actually guards
+  // against cross-club harm, not this list.
   const mergeOptions = games.map((g) => ({ id: g.id, label: g.name }));
 
   return (
