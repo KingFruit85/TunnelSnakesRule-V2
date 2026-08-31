@@ -9,7 +9,7 @@
 // `import "server-only"`. This file must NOT `import "server-only"` itself;
 // the "use server" directive already guarantees server-only execution, and
 // mixing both is what caused the original break.
-import { and, eq, notInArray } from "drizzle-orm";
+import { and, eq, inArray, notInArray } from "drizzle-orm";
 import { v4 as uuidv4 } from "uuid";
 import { revalidatePath } from "next/cache";
 import { auth, currentUser } from "@clerk/nextjs/server";
@@ -115,6 +115,19 @@ export async function renamePlayer(playerId: string, clubId: string, name: strin
   if (!isOwner) {
     throw new Error("Forbidden");
   }
+  // Owning clubId only proves the caller can edit *that club's* players -
+  // without this check, any club owner could pass any playerId at all and
+  // rename a player who has nothing to do with their club (the same class
+  // of cross-tenant IDOR recordPlayResults already guards against by
+  // resolving clubId from the session server-side rather than trusting a
+  // client-supplied value).
+  const [membership] = await db
+    .select()
+    .from(clubMembers)
+    .where(and(eq(clubMembers.playerId, playerId), eq(clubMembers.clubId, clubId)));
+  if (!membership) {
+    throw new Error("Forbidden");
+  }
   const trimmed = name.trim();
   if (!trimmed) {
     throw new Error("Player name cannot be empty");
@@ -164,6 +177,16 @@ export async function mergePlayer(fromId: string, toId: string, clubId: string) 
   }
   const isOwner = await checkIfPlayerIsClubOwner(clubId, userId);
   if (!isOwner) {
+    throw new Error("Forbidden");
+  }
+  // Same cross-tenant scope check as renamePlayer, but for both sides of
+  // the merge - without it, any club owner could merge (and thereby
+  // delete) any player in the system, not just one from their own club.
+  const scopedMemberships = await db
+    .select({ playerId: clubMembers.playerId })
+    .from(clubMembers)
+    .where(and(eq(clubMembers.clubId, clubId), inArray(clubMembers.playerId, [fromId, toId])));
+  if (scopedMemberships.length !== 2) {
     throw new Error("Forbidden");
   }
 
