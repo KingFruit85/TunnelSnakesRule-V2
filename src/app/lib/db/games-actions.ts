@@ -3,7 +3,7 @@
 //
 // Every Server Action for the games/catalog domain. Split out of games.ts -
 // see the header comment in players.ts for why. Must NOT `import "server-only"`.
-import { and, eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { v4 as uuidv4 } from "uuid";
@@ -110,6 +110,24 @@ export async function mergeGame(fromId: string, toId: string, clubId: string) {
   const isOwner = await checkIfPlayerIsClubOwner(clubId, userId);
   if (!isOwner) {
     throw new Error("Forbidden");
+  }
+
+  // Unlike the shared `games` catalog row itself (any club owner is already
+  // intended to rename/merge it - the catalog is global by design), a
+  // club_game_variants row is genuinely private to one club: it's how that
+  // club overrides a game's rules without affecting anyone else. Without
+  // this check, merging would silently reassign or delete another club's
+  // rule customization as a side effect of a request that club never made
+  // or consented to. Reject up front rather than mutating a third party's
+  // data - same pattern as mergePlayer's cross-club rejection.
+  const outsideVariants = await db
+    .select({ clubId: clubGameVariants.clubId })
+    .from(clubGameVariants)
+    .where(and(eq(clubGameVariants.gameId, fromId), ne(clubGameVariants.clubId, clubId)));
+  if (outsideVariants.length > 0) {
+    throw new Error(
+      "Cannot merge a game that has rule customizations in other clubs - resolve those manually first"
+    );
   }
 
   // plays.gameId is a plain foreign key (not part of a composite primary
