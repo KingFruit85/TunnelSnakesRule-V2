@@ -51,9 +51,13 @@ async function loadGames(client) {
 // to the in-memory cache so later entries in the same run (possibly from a
 // different source photo) match the newly created row instead of creating
 // a second duplicate.
-async function resolvePlayer(client, cache, rawName) {
+async function resolvePlayer(client, cache, rawName, dryRun) {
   const existing = findBestMatch(rawName, cache.players, MATCH_THRESHOLD);
   if (existing) return existing.id;
+
+  if (dryRun) {
+    return uuidv4();
+  }
 
   const id = uuidv4();
   await client.query(`INSERT INTO players (id, external_id, name) VALUES ($1, $2, $3)`, [
@@ -150,66 +154,75 @@ async function main() {
   const client = new Client(process.env.STORAGE_DATABASE_URL_UNPOOLED);
   await client.connect();
 
-  const cache = {
-    players: await loadPlayers(client),
-    games: await loadGames(client),
-    sessions: new Map(),
-  };
-
   let importedCount = 0;
   let alreadyImported = 0;
   const skipped = [];
 
   try {
+    const cache = {
+      players: await loadPlayers(client),
+      games: await loadGames(client),
+      sessions: new Map(),
+    };
+
     for (const entry of entries) {
       if (imported[entry.importKey]) {
         alreadyImported++;
         continue;
       }
 
-      const game = resolveGame(cache, entry.gameNameRaw);
-      if (!game) {
-        skipped.push({ reason: 'unmatched_game', entry });
-        continue;
-      }
+      try {
+        const game = resolveGame(cache, entry.gameNameRaw);
+        if (!game) {
+          skipped.push({ reason: 'unmatched_game', entry });
+          continue;
+        }
 
-      const rules = await resolveEffectiveRules(client, clubId, game.id);
+        const rules = await resolveEffectiveRules(client, clubId, game.id);
 
-      const participants = [];
-      for (const p of entry.participants) {
-        const playerId = await resolvePlayer(client, cache, p.nameRaw);
-        participants.push({ playerId, resultRaw: p.resultRaw, team: p.team });
-      }
+        const participants = [];
+        for (const p of entry.participants) {
+          const playerId = await resolvePlayer(client, cache, p.nameRaw, dryRun);
+          participants.push({ playerId, resultRaw: p.resultRaw, team: p.team });
+        }
 
-      const mapped = mapPlayToResultRows(rules, { formatType: entry.formatType, participants });
-      if (!mapped.ok) {
-        skipped.push({ reason: 'ambiguous_outcome', entry, detail: mapped.reason });
-        continue;
-      }
+        const mapped = mapPlayToResultRows(rules, { formatType: entry.formatType, participants });
+        if (!mapped.ok) {
+          skipped.push({ reason: 'ambiguous_outcome', entry, detail: mapped.reason });
+          continue;
+        }
 
-      if (dryRun) {
-        console.log(`[dry-run] Would import "${entry.gameNameRaw}" (${entry.dateIso}) -> ${mapped.table}`);
+        if (dryRun) {
+          console.log(`[dry-run] Would import "${entry.gameNameRaw}" (${entry.dateIso}) -> ${mapped.table}`);
+          importedCount++;
+          continue;
+        }
+
+        const sessionId = await resolveSession(client, cache, clubId, entry.dateIso);
+        const playId = uuidv4();
+
+        await client.query('BEGIN');
+        try {
+          await client.query(`INSERT INTO plays (id, session_id, game_id, notes) VALUES ($1, $2, $3, $4)`, [
+            playId,
+            sessionId,
+            game.id,
+            entry.variantNotes ?? null,
+          ]);
+          await writeResultRows(client, playId, mapped);
+          await client.query('COMMIT');
+        } catch (writeErr) {
+          await client.query('ROLLBACK');
+          throw writeErr;
+        }
+
+        imported[entry.importKey] = playId;
+        fs.writeFileSync(MARKER_PATH, JSON.stringify(imported, null, 2));
         importedCount++;
-        continue;
+        console.log(`Imported "${entry.gameNameRaw}" (${entry.dateIso})`);
+      } catch (err) {
+        skipped.push({ reason: 'processing_error', entry, detail: err.message });
       }
-
-      const sessionId = await resolveSession(client, cache, clubId, entry.dateIso);
-      const playId = uuidv4();
-      await client.query(`INSERT INTO plays (id, session_id, game_id, notes) VALUES ($1, $2, $3, $4)`, [
-        playId,
-        sessionId,
-        game.id,
-        entry.variantNotes ?? null,
-      ]);
-      await writeResultRows(client, playId, mapped);
-
-      imported[entry.importKey] = playId;
-      importedCount++;
-      console.log(`Imported "${entry.gameNameRaw}" (${entry.dateIso})`);
-    }
-
-    if (!dryRun) {
-      fs.writeFileSync(MARKER_PATH, JSON.stringify(imported, null, 2));
     }
   } finally {
     await client.end();
