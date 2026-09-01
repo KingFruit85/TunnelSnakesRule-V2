@@ -18,7 +18,7 @@
 - Create: `scripts/lib/notebook-import/nameMatch.js`
 - Test: `scripts/lib/notebook-import/nameMatch.test.js`
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```js
 // scripts/lib/notebook-import/nameMatch.test.js
@@ -75,12 +75,12 @@ test("findBestMatch matches misspelled game titles above the threshold", () => {
 });
 ```
 
-- [ ] **Step 2: Run the tests to verify they fail**
+- [x] **Step 2: Run the tests to verify they fail**
 
 Run: `node --test scripts/lib/notebook-import/nameMatch.test.js`
 Expected: FAIL — `Cannot find module './nameMatch'`
 
-- [ ] **Step 3: Write the implementation**
+- [x] **Step 3: Write the implementation**
 
 ```js
 // scripts/lib/notebook-import/nameMatch.js
@@ -141,12 +141,12 @@ function findBestMatch(rawName, candidates, threshold = 0.8) {
 module.exports = { normalizeName, levenshtein, similarity, findBestMatch };
 ```
 
-- [ ] **Step 4: Run the tests to verify they pass**
+- [x] **Step 4: Run the tests to verify they pass**
 
 Run: `node --test scripts/lib/notebook-import/nameMatch.test.js`
 Expected: PASS — all 8 tests green.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add scripts/lib/notebook-import/nameMatch.js scripts/lib/notebook-import/nameMatch.test.js
@@ -163,7 +163,7 @@ git commit -m "feat: add name similarity matching for notebook import"
 
 This is the core logic from the design spec's mapping table. Input `entry` is `{ formatType, participants }` where each participant is `{ playerId, resultRaw, team? }` (already matched to a real player id — matching happens in Task 3, not here). Output is `{ ok: true, table, rows }` or `{ ok: false, reason }`; nothing here touches a database.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```js
 // scripts/lib/notebook-import/mapResult.test.js
@@ -339,12 +339,12 @@ test("cooperative: skips when there is no participant list to attach the outcome
 });
 ```
 
-- [ ] **Step 2: Run the tests to verify they fail**
+- [x] **Step 2: Run the tests to verify they fail**
 
 Run: `node --test scripts/lib/notebook-import/mapResult.test.js`
 Expected: FAIL — `Cannot find module './mapResult'`
 
-- [ ] **Step 3: Write the implementation**
+- [x] **Step 3: Write the implementation**
 
 ```js
 // scripts/lib/notebook-import/mapResult.js
@@ -510,12 +510,12 @@ function mapPlayToResultRows(rules, entry) {
 module.exports = { mapPlayToResultRows, extractScore };
 ```
 
-- [ ] **Step 4: Run the tests to verify they pass**
+- [x] **Step 4: Run the tests to verify they pass**
 
 Run: `node --test scripts/lib/notebook-import/mapResult.test.js`
 Expected: PASS — all 10 tests green.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add scripts/lib/notebook-import/mapResult.js scripts/lib/notebook-import/mapResult.test.js
@@ -532,7 +532,7 @@ git commit -m "feat: add win-condition-aware result mapping for notebook import"
 
 This is I/O-heavy (file reads, live Postgres queries) in the same style as `scripts/import-games.js` — no unit tests, verified manually against a real database in Task 4, matching this codebase's existing convention for scripts of this kind.
 
-- [ ] **Step 1: Write the script**
+- [x] **Step 1: Write the script**
 
 ```js
 // scripts/import-notebook-results.js
@@ -770,7 +770,7 @@ main().catch((err) => {
 });
 ```
 
-- [ ] **Step 2: Add the npm script**
+- [x] **Step 2: Add the npm script**
 
 In `package.json`, add this entry alongside the existing `import:games` line (`package.json:15`):
 
@@ -778,7 +778,7 @@ In `package.json`, add this entry alongside the existing `import:games` line (`p
     "import:notebook-results": "node -r dotenv/config ./scripts/import-notebook-results.js dotenv_config_path=.env.local",
 ```
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add scripts/import-notebook-results.js package.json
@@ -791,30 +791,30 @@ git commit -m "feat: add notebook results import script"
 
 No automated test covers live database writes here (matches `scripts/import-games.js`'s own precedent — this class of script is verified by running it). Needs `.env.local` configured with `STORAGE_DATABASE_URL_UNPOOLED` pointing at a real (ideally dev/scratch) database, and a real `clubId` from that database to pass as `--club`.
 
-- [ ] **Step 1: Ensure the games catalog is populated first**
+- [x] **Step 1: Ensure the games catalog is populated first**
 
 Run: `npm run import:games`
 Expected: Inserts/skips print for each row in `boardgames_import.csv`, ending with a `Done. Inserted X, skipped Y` line.
 
-- [ ] **Step 2: Dry-run the results import**
+- [x] **Step 2: Dry-run the results import**
 
 Run: `npm run import:notebook-results -- --club <real-club-id> --dry-run`
 Expected: A `[dry-run] Would import ...` line per matchable entry, a final `Done. Imported X, already-imported 0, skipped Y.` line, and a `Skipped entries:` list. Cross-check the skipped list against the design spec's known gaps — entries for Red 7, Reef, Mysterium Park, The Agents, and the ambiguous "Massive Sailure"/Massive Darkness entry are expected to show up as `unmatched_game` until `boardgames_import.csv` is topped up and `npm run import:games` is re-run.
 
-- [ ] **Step 3: Run it for real**
+- [x] **Step 3: Run it for real**
 
 Run: `npm run import:notebook-results -- --club <real-club-id>`
 Expected: Same per-entry output as the dry run but with `Imported "..."` lines instead of `[dry-run]`, and a non-empty `data/notebook-extracts/.imported.json` afterward.
 
-- [ ] **Step 4: Spot-check in the app**
+- [x] **Step 4: Spot-check in the app**
 
 Start the dev server (`npm run dev`), sign in, open the club's sessions list, and confirm 2-3 of the imported plays (e.g. the 14th March 2023 session's Red 7/Skull/Betrayal at House on the Hill/Bohnanza plays) show the right players, scores, and winners against the source notebook photos in `import photos/`.
 
-- [ ] **Step 5: Confirm idempotency**
+- [x] **Step 5: Confirm idempotency**
 
 Run: `npm run import:notebook-results -- --club <real-club-id>` again, unchanged.
 Expected: `Done. Imported 0, already-imported <same count as Step 3>, skipped <same count as Step 2>.` — no duplicate rows.
 
-- [ ] **Step 6: Commit the marker file update**
+- [x] **Step 6: Commit the marker file update**
 
 The `.imported.json` marker lives inside the gitignored `data/notebook-extracts/` directory, so there's nothing to commit from this task — this step is a no-op by design, confirming the marker stays local/gitignored rather than checked in.

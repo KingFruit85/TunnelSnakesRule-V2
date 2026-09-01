@@ -21,7 +21,7 @@
 
 No changes needed to `players.ts` — the merge-target picker (Task 4) is scoped to the current club's own member list rather than a global player list, so no new read function is needed here.
 
-- [ ] **Step 1: Extend the imports in `players-actions.ts`**
+- [x] **Step 1: Extend the imports in `players-actions.ts`**
 
 Change line 12 and the schema import on line 17:
 
@@ -39,7 +39,7 @@ Add a new import for the owner check (`checkIfPlayerIsClubOwner` lives in `clubs
 import { checkIfPlayerIsClubOwner } from "./clubs";
 ```
 
-- [ ] **Step 2: Add `renamePlayer`**
+- [x] **Step 2: Add `renamePlayer`**
 
 Append to `src/app/lib/db/players-actions.ts`:
 
@@ -75,7 +75,7 @@ export async function renamePlayer(playerId: string, clubId: string, name: strin
 }
 ```
 
-- [ ] **Step 3: Add `mergePlayer`**
+- [x] **Step 3: Add `mergePlayer`**
 
 Append below it:
 
@@ -219,7 +219,7 @@ export async function mergePlayer(fromId: string, toId: string, clubId: string) 
 }
 ```
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add src/app/lib/db/players-actions.ts
@@ -233,7 +233,7 @@ git commit -m "feat: add player rename and merge actions"
 **Files:**
 - Modify: `src/app/lib/db/games-actions.ts`
 
-- [ ] **Step 1: Extend the imports**
+- [x] **Step 1: Extend the imports**
 
 Change lines 6, 11, and add a new import:
 
@@ -253,7 +253,7 @@ import { checkIfPlayerIsClubOwner } from "./clubs";
 
 Also add `import { revalidatePath } from "next/cache";` — not otherwise needed by this file today (the existing `addNewBoardGame` uses `redirect`, not `revalidatePath`), but both new functions below call it.
 
-- [ ] **Step 2: Add `renameGame`**
+- [x] **Step 2: Add `renameGame`**
 
 Append to `src/app/lib/db/games-actions.ts`:
 
@@ -276,7 +276,7 @@ export async function renameGame(gameId: string, clubId: string, name: string) {
 }
 ```
 
-- [ ] **Step 3: Add `mergeGame`**
+- [x] **Step 3: Add `mergeGame`**
 
 Append below it:
 
@@ -346,7 +346,7 @@ export async function mergeGame(fromId: string, toId: string, clubId: string) {
 }
 ```
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add src/app/lib/db/games-actions.ts
@@ -360,7 +360,7 @@ git commit -m "feat: add game rename and merge actions"
 **Files:**
 - Create: `src/app/ui/clubs/RenameMergeControls.tsx`
 
-- [ ] **Step 1: Write the component**
+- [x] **Step 1: Write the component**
 
 ```tsx
 // src/app/ui/clubs/RenameMergeControls.tsx
@@ -512,7 +512,7 @@ export default function RenameMergeControls({
 }
 ```
 
-- [ ] **Step 2: Commit**
+- [x] **Step 2: Commit**
 
 ```bash
 git add src/app/ui/clubs/RenameMergeControls.tsx
@@ -526,7 +526,7 @@ git commit -m "feat: add shared rename/merge control component"
 **Files:**
 - Modify: `src/app/players/page.tsx`
 
-- [ ] **Step 1: Replace the file**
+- [x] **Step 1: Replace the file**
 
 ```tsx
 // src/app/players/page.tsx
@@ -607,7 +607,7 @@ export default async function PlayersTabPage() {
 
 (`flex-wrap` on the row, plus the control's `w-full` panel, is what makes the expanded rename/merge panel drop onto its own line below the row instead of squeezing into the remaining flex space next to the avatar/name/tag.)
 
-- [ ] **Step 2: Commit**
+- [x] **Step 2: Commit**
 
 ```bash
 git add src/app/players/page.tsx
@@ -622,7 +622,7 @@ git commit -m "feat: add rename/merge controls to the players page"
 - Create: `src/app/clubs/[clubId]/games/page.tsx`
 - Modify: `src/app/clubs/[clubId]/page.tsx:102-109` (link the existing "Games" section to it)
 
-- [ ] **Step 1: Write the games list page**
+- [x] **Step 1: Write the games list page**
 
 ```tsx
 // src/app/clubs/[clubId]/games/page.tsx
@@ -690,7 +690,7 @@ export default async function ClubGamesPage({ params }: { params: Promise<{ club
 }
 ```
 
-- [ ] **Step 2: Link the club page's Games section to the new list**
+- [x] **Step 2: Link the club page's Games section to the new list**
 
 In `src/app/clubs/[clubId]/page.tsx`, this file already imports `LinkButton` (used for the existing "Add game" button at line 105). Replace lines 102-109:
 
@@ -723,7 +723,7 @@ with:
       />
 ```
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add src/app/clubs/\[clubId\]/games/page.tsx src/app/clubs/\[clubId\]/page.tsx
