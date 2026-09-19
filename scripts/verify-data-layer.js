@@ -485,7 +485,13 @@ async function main() {
 
     assertEqual(clubStats.leaderboard.length, 2, 'getClubStats leaderboard should have exactly 2 rows: memberPlayer and ownerPlayer');
     assertEqual(clubStats.leaderboard[0].playerId, memberPlayer.id, 'getClubStats leaderboard should sort by wins desc, placing memberPlayer (2 wins) before ownerPlayer (1 win)');
-    console.log('stats.ts getClubStats OK (leaderboard direction + outcome-based winners + non-member exclusion + wins-desc sort)');
+
+    assertEqual(clubStats.yetToPlay.length, 1, 'getClubStats yetToPlay should have exactly 1 row: fourthPlayer');
+    assertEqual(clubStats.yetToPlay[0].playerId, fourthPlayer.id, 'getClubStats yetToPlay should include fourthPlayer, who never played');
+    assertEqual(clubStats.yetToPlay[0].wins, 0, 'fourthPlayer should show wins:0 in yetToPlay');
+    assertEqual(clubStats.yetToPlay[0].played, 0, 'fourthPlayer should show played:0 in yetToPlay');
+
+    console.log('stats.ts getClubStats OK (leaderboard direction + outcome-based winners + non-member exclusion + wins-desc sort + yetToPlay partition)');
 
     // ------------------------------------------------------------------
     // 7. results.ts - getSessionPlaySummaries. One play per win condition,

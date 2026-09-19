@@ -40,6 +40,7 @@ export type ClubStats = {
   sessionCount: number;
   playCount: number;
   leaderboard: ClubStatsRow[];
+  yetToPlay: ClubStatsRow[];
 };
 
 function groupByPlayId<T extends { playId: string }>(rows: T[]): Map<string, T[]> {
@@ -65,7 +66,8 @@ export async function getClubStats(clubId: string): Promise<ClubStats> {
   );
 
   if (sessionIds.length === 0) {
-    return { sessionCount: 0, playCount: 0, leaderboard: [] };
+    const yetToPlay = [...tally.values()].sort((a, b) => a.name.localeCompare(b.name));
+    return { sessionCount: 0, playCount: 0, leaderboard: [], yetToPlay };
   }
 
   const sessionPlays = await db.select().from(plays).where(inArray(plays.sessionId, sessionIds));
@@ -155,9 +157,14 @@ export async function getClubStats(clubId: string): Promise<ClubStats> {
     .filter((row) => row.played > 0)
     .sort((a, b) => b.wins - a.wins || b.played - a.played);
 
+  const yetToPlay = [...tally.values()]
+    .filter((row) => row.played === 0)
+    .sort((a, b) => a.name.localeCompare(b.name));
+
   return {
     sessionCount: clubSessions.length,
     playCount: sessionPlays.length,
     leaderboard,
+    yetToPlay,
   };
 }
