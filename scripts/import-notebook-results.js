@@ -47,7 +47,7 @@ function loadExistingReviewQueue() {
 // still skipped on this run - an entry that's no longer in `skipped` was
 // actually fixed and is correctly dropped; one that's still skipped keeps
 // whatever the reviewer already decided about it last time.
-function writeReviewQueue(skipped) {
+function writeReviewQueue(skipped, clubId) {
   const existing = loadExistingReviewQueue();
   const existingByKey = new Map(existing.map((item) => [item.importKey, item]));
 
@@ -55,6 +55,7 @@ function writeReviewQueue(skipped) {
     const prior = existingByKey.get(s.entry.importKey);
     return {
       importKey: s.entry.importKey,
+      clubId,
       sourceFile: s.entry.sourceFile,
       dateRaw: s.entry.dateRaw,
       dateIso: s.entry.dateIso,
@@ -263,7 +264,7 @@ async function main() {
     await client.end();
   }
 
-  writeReviewQueue(skipped);
+  writeReviewQueue(skipped, clubId);
 
   console.log(
     `\nDone. Imported ${importedCount}, already-imported ${alreadyImported}, skipped ${skipped.length}.`
