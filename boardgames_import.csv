@@ -47,7 +47,7 @@ Ito,cooperative,,,,,
 Istanbul,single_winner,,,,,Big Box on shelf - race to collect 5 rubies
 Jaws,team_based,,,,,"LOW CONFIDENCE - asymmetric one-vs-many, assumed team-based"
 Just One,cooperative,,,,,
-Kakerlaken Poker (Cockroach Poker),single_winner,,,,,LOW CONFIDENCE - last player remaining after others collect 4-of-a-kind
+Kakerlaken Poker (Cockroach Poker),single_loser,,,,,"Official rules: the first player to collect four of a single creature type (or be caught in four lies/truths) loses; everyone else wins"
 Labyrinth,single_winner,,,,,MEDIUM CONFIDENCE - race to collect treasures and exit
 Llama,leaderboard,low,,,,
 Long Shot: The Dice Game,leaderboard,high,,,,
@@ -97,8 +97,8 @@ Village,leaderboard,high,,,,
 Wingspan,leaderboard,high,,,,
 Zoo Vadis,leaderboard,high,,,,MEDIUM CONFIDENCE
 pandemic contagion,leaderboard,high,,,,"Pandemic: Contagion - a different, competitive game from cooperative Pandemic; players are diseases racing for the highest death-toll score"
-Kakerlaken Poker,single_winner,,,,,"Alias for Kakerlaken Poker (Cockroach Poker) - notebook spelling without subtitle"
-Kekerluker poker,single_winner,,,,,"Alias for Kakerlaken Poker (Cockroach Poker) - notebook misspelling"
+Kakerlaken Poker,single_loser,,,,,"Alias for Kakerlaken Poker (Cockroach Poker) - notebook spelling without subtitle"
+Kekerluker poker,single_loser,,,,,"Alias for Kakerlaken Poker (Cockroach Poker) - notebook misspelling"
 Ticket to ride Europe,leaderboard,high,,,,"Alias for Ticket to Ride - notebook spelling"
 Tichet to Ride UK,leaderboard,high,,,,"Alias for Ticket to Ride - notebook misspelling; UK is a map expansion not a separate title"
 Avalon,hidden_traitor,,Loyal Servants,Minions of Mordor,Draw,"Alias for Avalon (The Resistance) - notebook spelling"
