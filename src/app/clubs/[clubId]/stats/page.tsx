@@ -56,6 +56,20 @@ export default async function ClubStatsPage({ params }: { params: Promise<{ club
             ))}
           </div>
         )}
+
+        {stats.yetToPlay.length > 0 && (
+          <div className="opacity-60">
+            <p className="px-5 pt-4 pb-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-accent-700">
+              Yet to play
+            </p>
+            {stats.yetToPlay.map((row) => (
+              <div key={row.playerId} className="flex items-center gap-3 border-b border-divider px-5 py-3">
+                <InitialSquare label={row.name} size={38} variant="accentTint" />
+                <span className="text-[15px] text-text">{row.name}</span>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </AppShell>
   );
