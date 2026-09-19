@@ -2,7 +2,7 @@ name,win_condition,scoring_direction,role_one_label,role_two_label,neither_label
 7 Wonders,leaderboard,high,,,,
 Amun-Re,leaderboard,high,,,,
 Ancient Knowledge,leaderboard,high,,,,
-Avalon (The Resistance),hidden_traitor,,Loyal Servants,Minions of Mordor,Draw,
+Avalon (The Resistance),hidden_traitor,,Good,Evil,Draw,"This club records roles as ""Good""/""Evil"" (sometimes ""Spy"" for the Assassin), not the official ""Loyal Servants of Arthur""/""Minions of Mordor"" flavour text"
 Azul,leaderboard,high,,,,
 Barenpark,leaderboard,high,,,,
 Bargain Quest,leaderboard,high,,,,
@@ -29,7 +29,7 @@ Dominion,leaderboard,high,,,,
 Dungeons Dice and Danger,cooperative,,,,,alea co-op dice game
 Dwar7s Fall,leaderboard,high,,,,LOW CONFIDENCE - guessed scoring direction
 El Dorado,single_winner,,,,,The Quest for El Dorado - race to the temple
-Escape: The Aliens in Outer Space,cooperative,,,,,Real-time semi-co-op escape game
+Escape: The Aliens in Outer Space,hidden_traitor,,Human,Alien,Draw,"Humans win by reaching a functional escape hatch and drawing a safe card; Aliens win by eliminating all humans or running out the 40-turn limit"
 Everdell,leaderboard,high,,,,
 Faraway,leaderboard,high,,,,
 Fate of Witches,hidden_traitor,,Villagers,Witch,Draw,"LOW CONFIDENCE - could not confirm mechanics, guessed hidden-role based on theme"
@@ -48,7 +48,7 @@ Istanbul,single_winner,,,,,Big Box on shelf - race to collect 5 rubies
 Jaws,team_based,,,,,"LOW CONFIDENCE - asymmetric one-vs-many, assumed team-based"
 Just One,cooperative,,,,,
 Kakerlaken Poker (Cockroach Poker),single_loser,,,,,"Official rules: the first player to collect four of a single creature type (or be caught in four lies/truths) loses; everyone else wins"
-Labyrinth,single_winner,,,,,MEDIUM CONFIDENCE - race to collect treasures and exit
+Labyrinth,leaderboard,high,,,,"MEDIUM CONFIDENCE - race to collect treasures and exit; this club records a treasure count rather than declaring a single winner, so tracked as highest treasure count"
 Llama,leaderboard,low,,,,
 Long Shot: The Dice Game,leaderboard,high,,,,
 Lords of Waterdeep,leaderboard,high,,,,
@@ -64,16 +64,16 @@ Quacks of Quedlinburg,leaderboard,high,,,,
 Regenwurmer (Heckmeck),leaderboard,high,,,,
 Roam,leaderboard,high,,,,LOW CONFIDENCE - could not confirm scoring mechanic
 Rummikub,single_winner,,,,,First to empty their rack
-Saboteur,hidden_traitor,,Miners,Saboteurs,Draw,
+Saboteur,leaderboard,high,,,,"Official rules are hidden-role (Miners vs Saboteurs) per round, but this club tracks cumulative gold nugget score across rounds instead of recording round-by-round role outcomes, so tracked as highest gold score"
 Sagrada,leaderboard,high,,,,
 Scotland Yard,team_based,,,,,Mr X vs Detectives
 Scout,leaderboard,high,,,,
 Sequoia,leaderboard,high,,,,LOW CONFIDENCE - guessed scoring direction
 Settlers of Catan,single_winner,,,,,First to 10 victory points ends the game immediately
 Sheriff of Nottingham,leaderboard,high,,,,
-Skull,single_winner,,,,,
+Skull,leaderboard,high,,,,"This club records per-player points rather than declaring a single winner, so tracked as highest points"
 Small World,leaderboard,high,,,,
-Sniper Elite: The Board Game,team_based,,,,,LOW CONFIDENCE - could not confirm exact mechanics
+Sniper Elite: The Board Game,hidden_traitor,,Defender,Sniper,Draw,"One player is the elusive Sniper trying to assassinate a target and escape; the rest are Defenders/German soldiers hunting the Sniper - asymmetric 1-vs-many hidden-role, not team_based"
 Splendor,leaderboard,high,,,,
 Spots,leaderboard,low,,,,LOW CONFIDENCE - could not confirm scoring direction
 Spyfall,hidden_traitor,,Non-Spies,Spy,Draw,
@@ -101,8 +101,8 @@ Kakerlaken Poker,single_loser,,,,,"Alias for Kakerlaken Poker (Cockroach Poker) 
 Kekerluker poker,single_loser,,,,,"Alias for Kakerlaken Poker (Cockroach Poker) - notebook misspelling"
 Ticket to ride Europe,leaderboard,high,,,,"Alias for Ticket to Ride - notebook spelling"
 Tichet to Ride UK,leaderboard,high,,,,"Alias for Ticket to Ride - notebook misspelling; UK is a map expansion not a separate title"
-Avalon,hidden_traitor,,Loyal Servants,Minions of Mordor,Draw,"Alias for Avalon (The Resistance) - notebook spelling"
-Sniper Elite,team_based,,,,,"Alias for Sniper Elite: The Board Game - notebook spelling"
+Avalon,hidden_traitor,,Good,Evil,Draw,"Alias for Avalon (The Resistance) - notebook spelling"
+Sniper Elite,hidden_traitor,,Defender,Sniper,Draw,"Alias for Sniper Elite: The Board Game - notebook spelling"
 Regenwormen,leaderboard,high,,,,"Alias for Regenwurmer (Heckmeck) - notebook spelling"
 Regenvormen,leaderboard,high,,,,"Alias for Regenwurmer (Heckmeck) - notebook misspelling"
 The Crew,cooperative,,,,,"Alias for The Crew: The Quest for Planet Nine - notebook spelling"
@@ -115,14 +115,15 @@ Monikers,team_scored,high,,,,Teams accumulate points from correctly guessed card
 Flamecraft,leaderboard,high,,,,Highest total reputation points at game end wins
 Fort,leaderboard,high,,,,Deck-building game about building a backyard fort; most victory points wins, ties broken by fort level
 Castles of Mad King Ludwig,leaderboard,high,,,,Highest total castle points wins, ties broken by square footage
-Jaipur,single_winner,,,,,"First to earn two Seals of Excellence across rounds, a best-of race rather than a cumulative score"
+Jaipur,leaderboard,high,,,,"Official rules: first to earn two Seals of Excellence across rounds. This club records the seal count itself (e.g. 0-2) rather than declaring a winner, so tracked as highest seal count"
+Jaipor,leaderboard,high,,,,"Alias for Jaipur - notebook spelling"
 Hexapod,leaderboard,high,,,,"LOW CONFIDENCE - ambiguous title (a separate 1v1 tactical insect-combat Hexapod also exists); assumed the tile-placement game (""Hexapod: The Curious Pastime of Entomology"") where highest-scoring insect display wins"
 Unmatched,single_winner,,,,,Head-to-head battle game - win by reducing all opposing fighters to zero health
-Caeser!,team_scored,high,,,,"LOW CONFIDENCE on exact title (possibly ""Kaiser"") - Canadian partnership trick-taking game, first team to reach target score (e.g. 52) wins"
-Ceaser!,team_scored,high,,,,"LOW CONFIDENCE on exact title (possibly ""Kaiser"") - Canadian partnership trick-taking game, first team to reach target score (e.g. 52) wins"
+Caeser!,single_winner,,,,,"LOW CONFIDENCE on exact title (possibly ""Kaiser""); originally guessed as a partnership trick-taking game, but this club records a plain ""Win""/""loss"" between two players with no teams or scores, so reclassified to match the observed data shape"
+Ceaser!,single_winner,,,,,"LOW CONFIDENCE on exact title (possibly ""Kaiser""); originally guessed as a partnership trick-taking game, but this club records a plain ""Win""/""loss"" between two players with no teams or scores, so reclassified to match the observed data shape"
 Sprawlopolis,cooperative,,,,,Co-op city-building - team wins together if final score meets or exceeds the combined target from the 3 scoring cards
 Paris- City of Light,leaderboard,high,,,,"Area-control tile-laying game (""Paris: La Cité de la Lumière""); highest score from building networks and streetlights wins"
-Shamans,hidden_traitor,,Shamans,Shadow,Draw,"LOW CONFIDENCE on exact title match - hidden-role trick-taking game, players secretly split into Shamans vs Shadow(s) each round"
+Shamans,leaderboard,high,,,,"LOW CONFIDENCE on exact title match - originally guessed as a hidden-role trick-taking game, but this club records plain per-player numeric scores with no role/outcome text, so reclassified to match the observed data shape (highest score wins)"
 6 Nimmt,leaderboard,low,,,,"Card game (""6 Nimmt! / Take 5!""); lowest total penalty (bull's-head) points wins"
 Clank!,leaderboard,high,,,,"Deck-building dungeon crawler (""Clank!: A Deck-Building Adventure""); highest score from escaped loot wins"
 Mantins og Madness,cooperative,,,,,"Notebook misspelling of ""Mansions of Madness"" - cooperative horror game, investigators win or lose together against the scenario"

@@ -4,6 +4,7 @@ const WINNER_RE = /winner|-\s*win\b|\bwin\b/i;
 const LOSER_RE = /loser|\bloss\b|\blose\b/i;
 const DEAD_RE = /dead|killed/i;
 const SURVIVED_RE = /survived|alive|escaped/i;
+const RANK_ONE_RE = /\b1st\b/i;
 
 function extractScore(resultRaw) {
   const match = String(resultRaw).match(/-?\d+(\.\d+)?/);
@@ -34,7 +35,14 @@ function mapLeaderboard(entry) {
 function mapSingleWinnerOrLoser(rules, entry) {
   const isWinner = rules.winCondition === "single_winner";
   const keyword = isWinner ? WINNER_RE : LOSER_RE;
-  const matches = entry.participants.filter((p) => keyword.test(p.resultRaw));
+  let matches = entry.participants.filter((p) => keyword.test(p.resultRaw));
+  // Some single_winner games (Coup, Flamme Rouge, Red 7...) get recorded as a
+  // full ranking ("1st"/"2nd"/...) instead of a "winner" keyword. Only fall
+  // back to rank when no keyword match was found at all, so an explicit
+  // "winner"/"loser" tag always takes priority over a rank notation.
+  if (matches.length === 0 && isWinner) {
+    matches = entry.participants.filter((p) => RANK_ONE_RE.test(p.resultRaw));
+  }
   if (matches.length !== 1) {
     return {
       ok: false,
@@ -65,17 +73,51 @@ function mapTeamBased(entry) {
 }
 
 function mapTeamScored(rules, entry) {
-  if (entry.participants.some((p) => !p.team)) {
-    return { ok: false, reason: "Every participant needs a team for a team_scored game" };
+  const hasExplicitTeams = entry.participants.some((p) => p.team);
+
+  if (hasExplicitTeams) {
+    if (entry.participants.some((p) => !p.team)) {
+      return { ok: false, reason: "Every participant needs a team for a team_scored game" };
+    }
+    const scored = entry.participants.map((p) => ({ ...p, score: extractScore(p.resultRaw) }));
+    if (scored.some((p) => p.score === null)) {
+      return { ok: false, reason: "Every participant needs a numeric score for a team_scored game" };
+    }
+    const totals = new Map();
+    for (const p of scored) {
+      totals.set(p.team, (totals.get(p.team) ?? 0) + p.score);
+    }
+    return buildTeamScoredRows(rules, scored, totals);
   }
-  const scored = entry.participants.map((p) => ({ ...p, score: extractScore(p.resultRaw) }));
+
+  // Real case: Monikers/Moniters. The notebook has no explicit team field -
+  // it just writes the same shared score next to every player on a team
+  // (e.g. three players each recorded as "86 - Win") rather than labelling
+  // teams. Infer a team per distinct score value. Unlike the explicit-team
+  // case above, that repeated number already IS the team's total, not a
+  // per-member contribution to sum - summing it would multiply the real
+  // total by however many teammates share it.
+  const scored = entry.participants.map((p) => {
+    const score = extractScore(p.resultRaw);
+    return { ...p, score, team: score === null ? null : `Team ${score}` };
+  });
   if (scored.some((p) => p.score === null)) {
     return { ok: false, reason: "Every participant needs a numeric score for a team_scored game" };
   }
   const totals = new Map();
   for (const p of scored) {
-    totals.set(p.team, (totals.get(p.team) ?? 0) + p.score);
+    totals.set(p.team, p.score);
   }
+  // Every participant shared the same score, so there's only one inferred
+  // team and no opponent to have beaten - this isn't a team_scored result at
+  // all (skip rather than mark everyone a winner by default).
+  if (totals.size < 2) {
+    return { ok: false, reason: "Could not infer separate teams - every participant had the same score" };
+  }
+  return buildTeamScoredRows(rules, scored, totals);
+}
+
+function buildTeamScoredRows(rules, scored, totals) {
   const ranked = [...totals.entries()].sort(([, a], [, b]) =>
     rules.scoringDirection === "low" ? a - b : b - a
   );
@@ -91,33 +133,68 @@ function mapTeamScored(rules, entry) {
 }
 
 // Matches a participant's raw result text to one of the game's two hidden
-// roles. Tries the actual configured labels first, then falls back to the
-// two literal words the source notebooks use for Betrayal at House on the
-// Hill ("Hero" / "Betrager") which don't share a prefix with the catalog's
-// "Heroes" / "Traitor" labels.
+// roles. Tries the actual configured labels first, then falls back to
+// literal words the source notebooks use in place of the catalog's own
+// labels: "Hero" / "Betrager" for Betrayal at House on the Hill (don't share
+// a prefix with "Heroes" / "Traitor"), "German" for Sniper Elite's Defender
+// side, and "Spy" for Avalon's Evil side (this group's own house term for
+// the Assassin, e.g. "Spy - win (stabbed Merlin)"). These fallbacks are safe
+// for the real Spyfall/Sniper Elite catalog entries too, since roleFor is
+// always called with that specific game's own rules - a fallback only ever
+// fires after the generic label-prefix check above it has already failed to
+// match, so it can't hijack a role that a game's own configured label
+// already recognized (e.g. Spyfall's role_two_label is literally "Spy",
+// which the generic check matches directly, before any fallback runs).
 function roleFor(resultRaw, rules) {
   const text = resultRaw.toLowerCase();
   if (rules.roleOneLabel && text.includes(rules.roleOneLabel.toLowerCase().slice(0, 4))) return rules.roleOneLabel;
   if (rules.roleTwoLabel && text.includes(rules.roleTwoLabel.toLowerCase().slice(0, 4))) return rules.roleTwoLabel;
   if (/hero/i.test(text)) return rules.roleOneLabel;
   if (/betray|betrag/i.test(text)) return rules.roleTwoLabel;
+  if (/german/i.test(text)) return rules.roleOneLabel;
+  if (/\bspy\b/i.test(text)) return rules.roleTwoLabel;
   return null;
 }
 
 // Determines a role group's outcome from its members' raw text: "alive" if
-// any member shows a survived/escaped signal, "eliminated" if every member
-// shows a dead/killed signal, "unknown" otherwise (e.g. bare role labels
-// with no individual outcome recorded at all - commonly the shape for the
-// majority side in games like Escape the Aliens in Outer Space, where only
-// the minority side's fate ever gets written down).
+// any member shows a survived/escaped/winner signal, "eliminated" if every
+// member shows a dead/killed/loser signal, "unknown" otherwise (e.g. bare
+// role labels with no individual outcome recorded at all - commonly the
+// shape for the majority side in games like Escape the Aliens in Outer
+// Space, where only the minority side's fate ever gets written down). Winner
+// loser keywords are included alongside dead/survived because several
+// hidden_traitor games (e.g. Avalon) get recorded as "<role> - win" /
+// "<role> - loss" rather than a life/death outcome.
 function roleGroupStatus(members) {
-  if (members.some((p) => SURVIVED_RE.test(p.resultRaw))) return "alive";
-  if (members.length > 0 && members.every((p) => DEAD_RE.test(p.resultRaw))) return "eliminated";
+  if (members.some((p) => SURVIVED_RE.test(p.resultRaw) || WINNER_RE.test(p.resultRaw))) return "alive";
+  if (members.length > 0 && members.every((p) => DEAD_RE.test(p.resultRaw) || LOSER_RE.test(p.resultRaw))) {
+    return "eliminated";
+  }
   return "unknown";
 }
 
 function mapHiddenTraitor(rules, entry) {
-  const withRoles = entry.participants.map((p) => ({ ...p, role: roleFor(p.resultRaw, rules) }));
+  let withRoles = entry.participants.map((p) => ({ ...p, role: roleFor(p.resultRaw, rules) }));
+
+  // A hidden_traitor game partitions every participant into exactly one of
+  // its two configured roles - there's no third state. So when some
+  // participants have no identifiable role text at all (commonly "(no
+  // individual result written)" or a blank string - the notebook only
+  // bothers writing down the notable side), and every participant who COULD
+  // be identified turned out to share the same single role, the rest can
+  // only be the other role. If the identified participants already span
+  // both roles, the unmatched ones are genuinely ambiguous and this does
+  // not guess.
+  const unmatched = withRoles.filter((p) => !p.role);
+  if (unmatched.length > 0) {
+    const matchedRoles = new Set(withRoles.filter((p) => p.role).map((p) => p.role));
+    if (matchedRoles.size === 1) {
+      const knownRole = [...matchedRoles][0];
+      const otherRole = knownRole === rules.roleOneLabel ? rules.roleTwoLabel : rules.roleOneLabel;
+      withRoles = withRoles.map((p) => (p.role ? p : { ...p, role: otherRole }));
+    }
+  }
+
   if (withRoles.some((p) => !p.role)) {
     return { ok: false, reason: "Could not match every participant's result to a known role label" };
   }
