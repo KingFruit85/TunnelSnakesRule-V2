@@ -19,7 +19,7 @@
 **Files:**
 - Modify: `scripts/import-notebook-results.js`
 
-- [ ] **Step 1: Add the queue path constant and merge/write function**
+- [x] **Step 1: Add the queue path constant and merge/write function**
 
 Find this line near the top of the file:
 
@@ -73,7 +73,7 @@ function writeReviewQueue(skipped, clubId) {
 }
 ```
 
-- [ ] **Step 2: Call it at the end of `main()`**
+- [x] **Step 2: Call it at the end of `main()`**
 
 Find this block near the end of `main()`:
 
@@ -101,7 +101,7 @@ Add the call right after the `finally` block closes, before the summary log:
   );
 ```
 
-- [ ] **Step 3: Verify by running it against real data**
+- [x] **Step 3: Verify by running it against real data**
 
 Run: `npm run import:notebook-results -- --club <a real clubId> --dry-run`
 Expected: exits normally as before, and `data/notebook-extracts/.review-queue.json` now exists. Inspect it (`cat "data/notebook-extracts/.review-queue.json" | head -50`) and confirm: one object per currently-skipped entry, each with `importKey`, `reason`, `participants`, `resolvedGameId: null`, `dismissed: false`.
@@ -109,7 +109,7 @@ Expected: exits normally as before, and `data/notebook-extracts/.review-queue.js
 Run it a second time with no other changes.
 Expected: the file's content is unchanged (same entries, same `dismissed`/`resolvedGameId` values) — confirms the merge is stable across repeated runs.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add scripts/import-notebook-results.js
@@ -123,7 +123,7 @@ git commit -m "feat: write skipped import entries to a local review queue file"
 **Files:**
 - Modify: `src/app/lib/db/sessions-actions.ts`
 
-- [ ] **Step 1: Extend the imports**
+- [x] **Step 1: Extend the imports**
 
 Change the top of the file from:
 
@@ -151,7 +151,7 @@ import { sessions } from "@/db/schema";
 import { checkIfPlayerIsClubMember } from "./players";
 ```
 
-- [ ] **Step 2: Add the function**
+- [x] **Step 2: Add the function**
 
 Append to `src/app/lib/db/sessions-actions.ts`:
 
@@ -190,12 +190,12 @@ export async function findOrCreateSessionForDate(clubId: string, dateIso: string
 }
 ```
 
-- [ ] **Step 3: Verify**
+- [x] **Step 3: Verify**
 
 Run: `npx tsc --noEmit`
 Expected: no errors.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add src/app/lib/db/sessions-actions.ts
@@ -209,7 +209,7 @@ git commit -m "feat: add findOrCreateSessionForDate helper"
 **Files:**
 - Create: `src/app/lib/db/import-review-actions.ts`
 
-- [ ] **Step 1: Write the file**
+- [x] **Step 1: Write the file**
 
 ```ts
 "use server";
@@ -331,12 +331,12 @@ export async function goToAddResult(clubId: string, importKey: string): Promise<
 }
 ```
 
-- [ ] **Step 2: Verify**
+- [x] **Step 2: Verify**
 
 Run: `npx tsc --noEmit`
 Expected: no errors.
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add src/app/lib/db/import-review-actions.ts
@@ -350,7 +350,7 @@ git commit -m "feat: add review-queue read/write actions"
 **Files:**
 - Create: `src/app/ui/clubs/ImportReviewItem.tsx`
 
-- [ ] **Step 1: Write the component**
+- [x] **Step 1: Write the component**
 
 ```tsx
 "use client";
@@ -473,12 +473,12 @@ export default function ImportReviewItem({ clubId, item, gameOptions }: ImportRe
 }
 ```
 
-- [ ] **Step 2: Verify**
+- [x] **Step 2: Verify**
 
 Run: `npx tsc --noEmit`
 Expected: no errors.
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add src/app/ui/clubs/ImportReviewItem.tsx
@@ -492,7 +492,7 @@ git commit -m "feat: add import review item component"
 **Files:**
 - Create: `src/app/clubs/[clubId]/import-review/page.tsx`
 
-- [ ] **Step 1: Write the page**
+- [x] **Step 1: Write the page**
 
 ```tsx
 // src/app/clubs/[clubId]/import-review/page.tsx
@@ -560,7 +560,7 @@ export default async function ImportReviewPage({ params }: { params: Promise<{ c
 }
 ```
 
-- [ ] **Step 2: Verify with a real build**
+- [x] **Step 2: Verify with a real build**
 
 Run: `npx tsc --noEmit`
 Expected: no errors.
@@ -568,7 +568,7 @@ Expected: no errors.
 Run: `npm run build`
 Expected: `✓ Compiled successfully`, `/clubs/[clubId]/import-review` listed among the generated routes.
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add "src/app/clubs/[clubId]/import-review/page.tsx"
