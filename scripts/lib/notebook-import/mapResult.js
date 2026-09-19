@@ -7,7 +7,10 @@ const SURVIVED_RE = /survived|alive/i;
 
 function extractScore(resultRaw) {
   const match = String(resultRaw).match(/-?\d+(\.\d+)?/);
-  return match ? Number(match[0]) : null;
+  // leaderboard_results.score is an integer column - a half-point score
+  // (seen for real: Glass Road recorded "17.5") would otherwise fail at
+  // the DB with a type error after the play row was already inserted.
+  return match ? Math.round(Number(match[0])) : null;
 }
 
 function mapLeaderboard(entry) {

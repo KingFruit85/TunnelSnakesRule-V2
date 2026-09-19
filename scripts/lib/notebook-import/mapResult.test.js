@@ -21,6 +21,18 @@ test("leaderboard: extracts numeric scores from score-formatted entries", () => 
   ]);
 });
 
+test("leaderboard: rounds a half-point score to fit the integer column", () => {
+  // Real case: Glass Road, 18th April 2023, recorded a score of "17.5".
+  const rules = { winCondition: "leaderboard", scoringDirection: "high" };
+  const entry = {
+    formatType: "score",
+    participants: [{ playerId: "p1", resultRaw: "17.5" }],
+  };
+  const result = mapPlayToResultRows(rules, entry);
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.rows, [{ playerId: "p1", score: 18 }]);
+});
+
 test("leaderboard: rejects a rank-only entry rather than mis-scoring it", () => {
   const rules = { winCondition: "leaderboard", scoringDirection: "low" };
   const entry = {

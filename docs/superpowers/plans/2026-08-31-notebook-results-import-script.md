@@ -190,6 +190,18 @@ test("leaderboard: extracts numeric scores from score-formatted entries", () => 
   ]);
 });
 
+test("leaderboard: rounds a half-point score to fit the integer column", () => {
+  // Real case: Glass Road, 18th April 2023, recorded a score of "17.5".
+  const rules = { winCondition: "leaderboard", scoringDirection: "high" };
+  const entry = {
+    formatType: "score",
+    participants: [{ playerId: "p1", resultRaw: "17.5" }],
+  };
+  const result = mapPlayToResultRows(rules, entry);
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.rows, [{ playerId: "p1", score: 18 }]);
+});
+
 test("leaderboard: rejects a rank-only entry rather than mis-scoring it", () => {
   const rules = { winCondition: "leaderboard", scoringDirection: "low" };
   const entry = {
@@ -357,7 +369,10 @@ const SURVIVED_RE = /survived|alive/i;
 
 function extractScore(resultRaw) {
   const match = String(resultRaw).match(/-?\d+(\.\d+)?/);
-  return match ? Number(match[0]) : null;
+  // leaderboard_results.score is an integer column - a half-point score
+  // (seen for real: Glass Road recorded "17.5") would otherwise fail at
+  // the DB with a type error after the play row was already inserted.
+  return match ? Math.round(Number(match[0])) : null;
 }
 
 function mapLeaderboard(entry) {
