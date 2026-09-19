@@ -7,6 +7,7 @@ const { mapPlayToResultRows } = require('./lib/notebook-import/mapResult');
 
 const EXTRACTS_DIR = path.join(__dirname, '..', 'data', 'notebook-extracts');
 const MARKER_PATH = path.join(EXTRACTS_DIR, '.imported.json');
+const REVIEW_QUEUE_PATH = path.join(EXTRACTS_DIR, '.review-queue.json');
 const MATCH_THRESHOLD = 0.8;
 
 function parseArgs(argv) {
@@ -20,7 +21,7 @@ function parseArgs(argv) {
 function loadExtracts() {
   const files = fs
     .readdirSync(EXTRACTS_DIR)
-    .filter((f) => f.endsWith('.json') && f !== '.imported.json')
+    .filter((f) => f.endsWith('.json') && f !== '.imported.json' && f !== '.review-queue.json')
     .sort();
 
   const entries = [];
@@ -35,6 +36,40 @@ function loadExtracts() {
 
 function loadMarker() {
   return fs.existsSync(MARKER_PATH) ? JSON.parse(fs.readFileSync(MARKER_PATH, 'utf8')) : {};
+}
+
+function loadExistingReviewQueue() {
+  return fs.existsSync(REVIEW_QUEUE_PATH) ? JSON.parse(fs.readFileSync(REVIEW_QUEUE_PATH, 'utf8')) : [];
+}
+
+// Regenerates the review queue from this run's skip list, but preserves
+// dismissed/resolvedGameId for any entry (matched by importKey) that's
+// still skipped on this run - an entry that's no longer in `skipped` was
+// actually fixed and is correctly dropped; one that's still skipped keeps
+// whatever the reviewer already decided about it last time.
+function writeReviewQueue(skipped) {
+  const existing = loadExistingReviewQueue();
+  const existingByKey = new Map(existing.map((item) => [item.importKey, item]));
+
+  const merged = skipped.map((s) => {
+    const prior = existingByKey.get(s.entry.importKey);
+    return {
+      importKey: s.entry.importKey,
+      sourceFile: s.entry.sourceFile,
+      dateRaw: s.entry.dateRaw,
+      dateIso: s.entry.dateIso,
+      gameNameRaw: s.entry.gameNameRaw,
+      variantNotes: s.entry.variantNotes ?? null,
+      formatType: s.entry.formatType,
+      participants: s.entry.participants,
+      reason: s.reason,
+      detail: s.detail ?? null,
+      resolvedGameId: prior?.resolvedGameId ?? null,
+      dismissed: prior?.dismissed ?? false,
+    };
+  });
+
+  fs.writeFileSync(REVIEW_QUEUE_PATH, JSON.stringify(merged, null, 2));
 }
 
 async function loadPlayers(client) {
@@ -227,6 +262,8 @@ async function main() {
   } finally {
     await client.end();
   }
+
+  writeReviewQueue(skipped);
 
   console.log(
     `\nDone. Imported ${importedCount}, already-imported ${alreadyImported}, skipped ${skipped.length}.`
