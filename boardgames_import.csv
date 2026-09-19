@@ -1,0 +1,128 @@
+name,win_condition,scoring_direction,role_one_label,role_two_label,neither_label,notes
+7 Wonders,leaderboard,high,,,,
+Amun-Re,leaderboard,high,,,,
+Ancient Knowledge,leaderboard,high,,,,
+Avalon (The Resistance),hidden_traitor,,Loyal Servants,Minions of Mordor,Draw,
+Azul,leaderboard,high,,,,
+Barenpark,leaderboard,high,,,,
+Bargain Quest,leaderboard,high,,,,
+Betrayal at House on the Hill,hidden_traitor,,Heroes,Traitor,Draw,
+Betrayal Legacy,hidden_traitor,,Heroes,Traitor,Draw,
+Bohnanza,leaderboard,high,,,,
+Camel Up,leaderboard,high,,,,
+Canvas,leaderboard,high,,,,
+Carcassonne,leaderboard,high,,,,Big Box on shelf - includes base game + 9 expansions
+Cartographers,leaderboard,high,,,,
+Cascadia,leaderboard,high,,,,
+Cash 'n Guns,leaderboard,high,,,,Team Spirit expansion adds a team mode - could log that variant as team_scored instead
+Castles of Burgundy,leaderboard,high,,,,
+Castles,leaderboard,high,,,,Bezier Games auction/building game
+City of Spies: Estoril 1942,leaderboard,high,,,,"LOW CONFIDENCE - 2-player spy card game, not certain teams/scoring split matches leaderboard cleanly"
+Colt Express,leaderboard,high,,,,
+Concept,cooperative,,,,,LOW CONFIDENCE - usually played non-competitively with no formal win condition
+Concordia,leaderboard,high,,,,
+Coup,single_winner,,,,,Last player with influence remaining
+Cryptid,single_winner,,,,,First to correctly deduce the creature's location
+Cupitos,leaderboard,high,,,,
+Dixit,leaderboard,high,,,,
+Dominion,leaderboard,high,,,,
+Dungeons Dice and Danger,cooperative,,,,,alea co-op dice game
+Dwar7s Fall,leaderboard,high,,,,LOW CONFIDENCE - guessed scoring direction
+El Dorado,single_winner,,,,,The Quest for El Dorado - race to the temple
+Escape: The Aliens in Outer Space,cooperative,,,,,Real-time semi-co-op escape game
+Everdell,leaderboard,high,,,,
+Faraway,leaderboard,high,,,,
+Fate of Witches,hidden_traitor,,Villagers,Witch,Draw,"LOW CONFIDENCE - could not confirm mechanics, guessed hidden-role based on theme"
+Finspan,leaderboard,high,,,,
+Flamme Rouge,single_winner,,,,,Cycling race game
+Forbidden Island,cooperative,,,,,
+Forbidden Jungle: Survive the Wild,cooperative,,,,,
+Glass Road,leaderboard,high,,,,
+Great Western Trail,leaderboard,high,,,,
+Hansa Teutonica,leaderboard,high,,,,Big Box on shelf
+Hues and Cues,leaderboard,high,,,,
+Iki,leaderboard,high,,,,
+Isle of Skye,leaderboard,high,,,,
+Ito,cooperative,,,,,
+Istanbul,single_winner,,,,,Big Box on shelf - race to collect 5 rubies
+Jaws,team_based,,,,,"LOW CONFIDENCE - asymmetric one-vs-many, assumed team-based"
+Just One,cooperative,,,,,
+Kakerlaken Poker (Cockroach Poker),single_winner,,,,,LOW CONFIDENCE - last player remaining after others collect 4-of-a-kind
+Labyrinth,single_winner,,,,,MEDIUM CONFIDENCE - race to collect treasures and exit
+Llama,leaderboard,low,,,,
+Long Shot: The Dice Game,leaderboard,high,,,,
+Lords of Waterdeep,leaderboard,high,,,,
+Love Letter,leaderboard,high,,,,Tokens of affection accumulated across rounds
+Mariposas,leaderboard,high,,,,
+Mysterium Park,cooperative,,,,,
+Pandemic,cooperative,,,,,
+Phantom Ink,hidden_traitor,,Players,Phantom,Draw,LOW CONFIDENCE - guessed hidden-role structure
+Port Royal,leaderboard,high,,,,
+Puerto Rico,leaderboard,high,,,,
+PsychoBabble,hidden_traitor,,Sane,Insane,Draw,"LOW CONFIDENCE - social deduction, exact structure unconfirmed"
+Quacks of Quedlinburg,leaderboard,high,,,,
+Regenwurmer (Heckmeck),leaderboard,high,,,,
+Roam,leaderboard,high,,,,LOW CONFIDENCE - could not confirm scoring mechanic
+Rummikub,single_winner,,,,,First to empty their rack
+Saboteur,hidden_traitor,,Miners,Saboteurs,Draw,
+Sagrada,leaderboard,high,,,,
+Scotland Yard,team_based,,,,,Mr X vs Detectives
+Scout,leaderboard,high,,,,
+Sequoia,leaderboard,high,,,,LOW CONFIDENCE - guessed scoring direction
+Settlers of Catan,single_winner,,,,,First to 10 victory points ends the game immediately
+Sheriff of Nottingham,leaderboard,high,,,,
+Skull,single_winner,,,,,
+Small World,leaderboard,high,,,,
+Sniper Elite: The Board Game,team_based,,,,,LOW CONFIDENCE - could not confirm exact mechanics
+Splendor,leaderboard,high,,,,
+Spots,leaderboard,low,,,,LOW CONFIDENCE - could not confirm scoring direction
+Spyfall,hidden_traitor,,Non-Spies,Spy,Draw,
+Stone Age,leaderboard,high,,,,
+Takenoko,leaderboard,high,,,,
+Tammany Hall,leaderboard,high,,,,
+Templar: The Secret Treasures,leaderboard,high,,,,LOW CONFIDENCE - could not confirm exact mechanics
+Tenby,leaderboard,high,,,,
+The Crew: The Quest for Planet Nine,cooperative,,,,,
+The King is Dead,leaderboard,high,,,,
+The Lord of the Rings: Fate of the Fellowship,cooperative,,,,,Middle-earth Fate of the Fellowship dice system
+The Mind,cooperative,,,,,
+The Pillars of the Earth,leaderboard,high,,,,
+The Red Cathedral,leaderboard,high,,,,
+Ticket to Ride,leaderboard,high,,,,"Covers Europe / 10th Anniversary base boxes; UK and Nederland on the shelf are map expansions for the base game, not separate titles"
+Tokaido,leaderboard,high,,,,
+Tyrants of the Underdark,leaderboard,high,,,,
+Undermined: Paradice City,leaderboard,high,,,,
+Villagers,leaderboard,high,,,,
+Village,leaderboard,high,,,,
+Wingspan,leaderboard,high,,,,
+Zoo Vadis,leaderboard,high,,,,MEDIUM CONFIDENCE
+pandemic contagion,leaderboard,high,,,,"Pandemic: Contagion - a different, competitive game from cooperative Pandemic; players are diseases racing for the highest death-toll score"
+Kakerlaken Poker,single_winner,,,,,"Alias for Kakerlaken Poker (Cockroach Poker) - notebook spelling without subtitle"
+Kekerluker poker,single_winner,,,,,"Alias for Kakerlaken Poker (Cockroach Poker) - notebook misspelling"
+Ticket to ride Europe,leaderboard,high,,,,"Alias for Ticket to Ride - notebook spelling"
+Tichet to Ride UK,leaderboard,high,,,,"Alias for Ticket to Ride - notebook misspelling; UK is a map expansion not a separate title"
+Avalon,hidden_traitor,,Loyal Servants,Minions of Mordor,Draw,"Alias for Avalon (The Resistance) - notebook spelling"
+Sniper Elite,team_based,,,,,"Alias for Sniper Elite: The Board Game - notebook spelling"
+Regenwormen,leaderboard,high,,,,"Alias for Regenwurmer (Heckmeck) - notebook spelling"
+Regenvormen,leaderboard,high,,,,"Alias for Regenwurmer (Heckmeck) - notebook misspelling"
+The Crew,cooperative,,,,,"Alias for The Crew: The Quest for Planet Nine - notebook spelling"
+The Agents,leaderboard,high,,,,Card game where players race toward an Intel Point (IP) threshold; highest IP total when the game ends wins
+Red 7,single_winner,,,,,Elimination card game - must be winning by the current active rule at the end of your turn or you're out; last player remaining wins
+Long boat,leaderboard,high,,,,"Viking-themed card drafting game (""Longboat""); most Glory points (Loot, Vikings, Loyalty) in your boat at game end wins"
+Mascarade,leaderboard,high,,,,First to 13+ gold coins wins immediately; if a player loses their last coin instead, the richest remaining player wins
+Take the Kingdom,leaderboard,high,,,,"LOW CONFIDENCE - dual win condition (last Noble standing, or most Defence points when deck runs out); defaulted to leaderboard for the more common points-based ending"
+Monikers,team_scored,high,,,,Teams accumulate points from correctly guessed cards across 3 rounds; highest team total wins
+Flamecraft,leaderboard,high,,,,Highest total reputation points at game end wins
+Fort,leaderboard,high,,,,Deck-building game about building a backyard fort; most victory points wins, ties broken by fort level
+Castles of Mad King Ludwig,leaderboard,high,,,,Highest total castle points wins, ties broken by square footage
+Jaipur,single_winner,,,,,"First to earn two Seals of Excellence across rounds, a best-of race rather than a cumulative score"
+Hexapod,leaderboard,high,,,,"LOW CONFIDENCE - ambiguous title (a separate 1v1 tactical insect-combat Hexapod also exists); assumed the tile-placement game (""Hexapod: The Curious Pastime of Entomology"") where highest-scoring insect display wins"
+Unmatched,single_winner,,,,,Head-to-head battle game - win by reducing all opposing fighters to zero health
+Caeser!,team_scored,high,,,,"LOW CONFIDENCE on exact title (possibly ""Kaiser"") - Canadian partnership trick-taking game, first team to reach target score (e.g. 52) wins"
+Ceaser!,team_scored,high,,,,"LOW CONFIDENCE on exact title (possibly ""Kaiser"") - Canadian partnership trick-taking game, first team to reach target score (e.g. 52) wins"
+Sprawlopolis,cooperative,,,,,Co-op city-building - team wins together if final score meets or exceeds the combined target from the 3 scoring cards
+Paris- City of Light,leaderboard,high,,,,"Area-control tile-laying game (""Paris: La Cité de la Lumière""); highest score from building networks and streetlights wins"
+Shamans,hidden_traitor,,Shamans,Shadow,Draw,"LOW CONFIDENCE on exact title match - hidden-role trick-taking game, players secretly split into Shamans vs Shadow(s) each round"
+6 Nimmt,leaderboard,low,,,,"Card game (""6 Nimmt! / Take 5!""); lowest total penalty (bull's-head) points wins"
+Clank!,leaderboard,high,,,,"Deck-building dungeon crawler (""Clank!: A Deck-Building Adventure""); highest score from escaped loot wins"
+Mantins og Madness,cooperative,,,,,"Notebook misspelling of ""Mansions of Madness"" - cooperative horror game, investigators win or lose together against the scenario"
