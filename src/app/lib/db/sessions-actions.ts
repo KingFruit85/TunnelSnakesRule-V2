@@ -3,7 +3,7 @@
 //
 // Every Server Action for the sessions domain. Split out of sessions.ts -
 // see the header comment in players.ts for why. Must NOT `import "server-only"`.
-import { eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { v4 as uuidv4 } from "uuid";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -84,3 +84,36 @@ export const redirectBackToSessions = async (clubId: string) => {
   revalidatePath("/sessions");
   redirect(`/sessions/?clubId=${clubId}`);
 };
+
+// Finds the session for (clubId, dateIso) if one already exists (comparing
+// only the date part, since sessions.date is a timestamptz), or creates one.
+// Mirrors scripts/import-notebook-results.js's resolveSession, which can't
+// be reused directly since it runs outside a Next.js request context - this
+// is the app-side equivalent, used by the import review tool to jump into
+// the add-result flow for a date whose every notebook entry failed to
+// import (so no session was ever created for it).
+export async function findOrCreateSessionForDate(clubId: string, dateIso: string): Promise<string> {
+  await assertIsClubMember(clubId);
+
+  const [existing] = await db
+    .select()
+    .from(sessions)
+    .where(and(eq(sessions.clubId, clubId), sql`${sessions.date}::date = ${dateIso}::date`));
+  if (existing) {
+    return existing.id;
+  }
+
+  const [inserted] = await db
+    .insert(sessions)
+    .values({
+      id: uuidv4(),
+      clubId,
+      name: `Game night — ${dateIso}`,
+      date: new Date(dateIso),
+      active: false,
+    })
+    .returning();
+
+  revalidatePath(`/clubs/${clubId}`);
+  return inserted.id;
+}
