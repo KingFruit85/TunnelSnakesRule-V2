@@ -2,8 +2,8 @@
 
 const WINNER_RE = /winner|-\s*win\b|\bwin\b/i;
 const LOSER_RE = /loser|\bloss\b|\blose\b/i;
-const DEAD_RE = /dead/i;
-const SURVIVED_RE = /survived|alive/i;
+const DEAD_RE = /dead|killed/i;
+const SURVIVED_RE = /survived|alive|escaped/i;
 
 function extractScore(resultRaw) {
   const match = String(resultRaw).match(/-?\d+(\.\d+)?/);
@@ -104,24 +104,57 @@ function roleFor(resultRaw, rules) {
   return null;
 }
 
+// Determines a role group's outcome from its members' raw text: "alive" if
+// any member shows a survived/escaped signal, "eliminated" if every member
+// shows a dead/killed signal, "unknown" otherwise (e.g. bare role labels
+// with no individual outcome recorded at all - commonly the shape for the
+// majority side in games like Escape the Aliens in Outer Space, where only
+// the minority side's fate ever gets written down).
+function roleGroupStatus(members) {
+  if (members.some((p) => SURVIVED_RE.test(p.resultRaw))) return "alive";
+  if (members.length > 0 && members.every((p) => DEAD_RE.test(p.resultRaw))) return "eliminated";
+  return "unknown";
+}
+
 function mapHiddenTraitor(rules, entry) {
   const withRoles = entry.participants.map((p) => ({ ...p, role: roleFor(p.resultRaw, rules) }));
   if (withRoles.some((p) => !p.role)) {
     return { ok: false, reason: "Could not match every participant's result to a known role label" };
   }
-  const traitors = withRoles.filter((p) => p.role === rules.roleTwoLabel);
-  if (traitors.length !== 1) {
-    return { ok: false, reason: `Expected exactly one ${rules.roleTwoLabel} participant, found ${traitors.length}` };
+
+  const roleOneMembers = withRoles.filter((p) => p.role === rules.roleOneLabel);
+  const roleTwoMembers = withRoles.filter((p) => p.role === rules.roleTwoLabel);
+  if (roleOneMembers.length === 0 || roleTwoMembers.length === 0) {
+    return {
+      ok: false,
+      reason: `Expected at least one ${rules.roleOneLabel} and one ${rules.roleTwoLabel} participant`,
+    };
   }
-  const traitor = traitors[0];
+
+  // The minority/traitor side's own fate decides the winner whenever it's
+  // recorded (matches the simple single-traitor case: traitor survived ->
+  // traitor wins, traitor dead -> the other side wins) - any number of
+  // traitor-role participants is supported, not just exactly one. Falling
+  // back to the majority side's fate covers games where the notebook only
+  // ever marks the minority side's outcome, leaving the majority as bare
+  // role labels with nothing to read individually.
   let winningRole;
-  if (DEAD_RE.test(traitor.resultRaw)) {
-    winningRole = rules.roleOneLabel;
-  } else if (SURVIVED_RE.test(traitor.resultRaw)) {
+  const roleTwoStatus = roleGroupStatus(roleTwoMembers);
+  if (roleTwoStatus === "alive") {
     winningRole = rules.roleTwoLabel;
+  } else if (roleTwoStatus === "eliminated") {
+    winningRole = rules.roleOneLabel;
   } else {
-    return { ok: false, reason: `Could not tell whether the ${rules.roleTwoLabel} survived from "${traitor.resultRaw}"` };
+    const roleOneStatus = roleGroupStatus(roleOneMembers);
+    if (roleOneStatus === "alive") {
+      winningRole = rules.roleOneLabel;
+    } else if (roleOneStatus === "eliminated") {
+      winningRole = rules.roleTwoLabel;
+    } else {
+      return { ok: false, reason: "Could not determine which side won from the recorded outcomes" };
+    }
   }
+
   const rows = withRoles.map((p) => ({ playerId: p.playerId, team: p.role, won: p.role === winningRole }));
   return { ok: true, table: "teamResults", rows };
 }

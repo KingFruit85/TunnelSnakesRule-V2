@@ -153,6 +153,68 @@ test("hidden_traitor: skips when no traitor-role participant can be identified",
   assert.match(result.reason, /Traitor/);
 });
 
+test("hidden_traitor: supports multiple minority-role participants, inferring the winner from the majority side when the minority side's outcome wasn't recorded", () => {
+  // Real case: Escape the Aliens in Outer Space, 24th January 2023 page -
+  // the notebook only records the (minority) Human side's escaped/killed
+  // outcome; every Alien is a bare label with no individual outcome.
+  const rules = { winCondition: "hidden_traitor", roleOneLabel: "Human", roleTwoLabel: "Alien", neitherLabel: "Draw" };
+  const entry = {
+    formatType: "role_outcome",
+    participants: [
+      { playerId: "p1", resultRaw: "Human - Escaped" },
+      { playerId: "p2", resultRaw: "Human - killed" },
+      { playerId: "p3", resultRaw: "Alien" },
+      { playerId: "p4", resultRaw: "Alien" },
+      { playerId: "p5", resultRaw: "Alien" },
+    ],
+  };
+  const result = mapPlayToResultRows(rules, entry);
+  assert.equal(result.ok, true);
+  assert.equal(result.table, "teamResults");
+  assert.deepEqual(result.rows, [
+    { playerId: "p1", team: "Human", won: true },
+    { playerId: "p2", team: "Human", won: true },
+    { playerId: "p3", team: "Alien", won: false },
+    { playerId: "p4", team: "Alien", won: false },
+    { playerId: "p5", team: "Alien", won: false },
+  ]);
+});
+
+test("hidden_traitor: infers the minority side won when the majority side is entirely eliminated and the minority's own outcome wasn't recorded", () => {
+  const rules = { winCondition: "hidden_traitor", roleOneLabel: "Human", roleTwoLabel: "Alien", neitherLabel: "Draw" };
+  const entry = {
+    formatType: "role_outcome",
+    participants: [
+      { playerId: "p1", resultRaw: "Human - killed" },
+      { playerId: "p2", resultRaw: "Human - killed" },
+      { playerId: "p3", resultRaw: "Alien" },
+      { playerId: "p4", resultRaw: "Alien" },
+    ],
+  };
+  const result = mapPlayToResultRows(rules, entry);
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.rows, [
+    { playerId: "p1", team: "Human", won: false },
+    { playerId: "p2", team: "Human", won: false },
+    { playerId: "p3", team: "Alien", won: true },
+    { playerId: "p4", team: "Alien", won: true },
+  ]);
+});
+
+test("hidden_traitor: skips when neither side's outcome can be determined", () => {
+  const rules = { winCondition: "hidden_traitor", roleOneLabel: "Human", roleTwoLabel: "Alien", neitherLabel: "Draw" };
+  const entry = {
+    formatType: "role_outcome",
+    participants: [
+      { playerId: "p1", resultRaw: "Human" },
+      { playerId: "p2", resultRaw: "Alien" },
+    ],
+  };
+  const result = mapPlayToResultRows(rules, entry);
+  assert.equal(result.ok, false);
+  assert.match(result.reason, /determine/);
+});
+
 test("cooperative: shares one outcome across every participant", () => {
   const rules = { winCondition: "cooperative" };
   const entry = {
