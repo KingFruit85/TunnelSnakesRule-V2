@@ -867,6 +867,78 @@ async function main() {
     assertEqual(teamScoredEdit.scoresByPlayerId[otherPlayer.id], 20, 'team_scored edit data should carry losing-team score from the new score column');
 
     console.log('rules.ts / results.ts / schema.ts team_scored OK (scoringDirection resolution, teamResults.score column round-trip, winner/summary/edit rehydration)');
+
+    // ------------------------------------------------------------------
+    // 11. Soft-deleted sessions (sessions.deleted_at) are excluded from
+    //     every read path: session lists/details/names, club stats, play
+    //     summaries, and edit rehydration. Stats are captured before and
+    //     after adding the deleted fixture so exclusion is proven by
+    //     comparison, rather than a hardcoded count that would have to be
+    //     kept in sync with every earlier section in this file.
+    // ------------------------------------------------------------------
+    const statsBeforeDeletedFixture = await stats.getClubStats(club.id);
+
+    const [deletedSession] = await db
+      .insert(schema.sessions)
+      .values({
+        clubId: club.id,
+        name: `${MARKER}-Deleted Session`,
+        date: new Date(),
+        active: true,
+        deletedAt: new Date(),
+      })
+      .returning();
+    fixtures.sessionIds.push(deletedSession.id);
+
+    const [deletedPlay] = await db
+      .insert(schema.plays)
+      .values({ sessionId: deletedSession.id, gameId: gameLeaderboard.id })
+      .returning();
+    fixtures.playIds.push(deletedPlay.id);
+    await db.insert(schema.leaderboardResults).values([
+      { playId: deletedPlay.id, playerId: ownerPlayer.id, score: 99 },
+    ]);
+
+    const activeAfterDelete = await sessionsLib.getAllActiveSessionDetails(club.id);
+    assert(
+      !activeAfterDelete.some((s) => s.id === deletedSession.id),
+      'getAllActiveSessionDetails should exclude a soft-deleted session even though active:true'
+    );
+
+    const inactiveAfterDelete = await sessionsLib.getAllInactiveSessions(club.id);
+    assert(
+      !inactiveAfterDelete.some((s) => s.id === deletedSession.id),
+      'getAllInactiveSessions should exclude a soft-deleted session'
+    );
+
+    const detailsAfterDelete = await sessionsLib.getSessionDetails(deletedSession.id, club.id);
+    assertEqual(detailsAfterDelete.length, 0, 'getSessionDetails should return nothing for a soft-deleted session id');
+
+    const namesAfterDelete = await sessionsLib.getAllClubSessionNames(club.id);
+    assert(
+      !namesAfterDelete.includes(`${MARKER}-Deleted Session`),
+      'getAllClubSessionNames should exclude a soft-deleted session'
+    );
+
+    const summariesAfterDelete = await results.getSessionPlaySummaries(club.id, deletedSession.id);
+    assertEqual(summariesAfterDelete.length, 0, 'getSessionPlaySummaries should return nothing for a soft-deleted session');
+
+    const editAfterDelete = await results.getPlayForEdit(club.id, deletedPlay.id);
+    assertEqual(editAfterDelete, null, 'getPlayForEdit should return null for a play under a soft-deleted session');
+
+    const statsAfterDeletedFixture = await stats.getClubStats(club.id);
+    assertEqual(
+      statsAfterDeletedFixture.sessionCount,
+      statsBeforeDeletedFixture.sessionCount,
+      'getClubStats sessionCount should be unchanged by a soft-deleted session'
+    );
+    assertEqual(
+      statsAfterDeletedFixture.playCount,
+      statsBeforeDeletedFixture.playCount,
+      'getClubStats playCount should be unchanged by a soft-deleted session'
+    );
+
+    console.log('sessions.ts / stats.ts / results.ts soft-delete (deleted_at) exclusion OK');
   } finally {
     // Explicit cleanup, not a transaction rollback - see header comment:
     // every db/lib call in this script shares the module-level `db`
