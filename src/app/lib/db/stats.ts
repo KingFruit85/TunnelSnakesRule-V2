@@ -13,7 +13,7 @@
 // resolveEffectiveRules - the same source of truth writeResultRows used
 // when the play was recorded.
 import "server-only";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "@/db/client";
 import {
   sessions,
@@ -58,7 +58,10 @@ function groupByPlayId<T extends { playId: string }>(rows: T[]): Map<string, T[]
 }
 
 export async function getClubStats(clubId: string): Promise<ClubStats> {
-  const clubSessions = await db.select().from(sessions).where(eq(sessions.clubId, clubId));
+  const clubSessions = await db
+    .select()
+    .from(sessions)
+    .where(and(eq(sessions.clubId, clubId), isNull(sessions.deletedAt)));
   const sessionIds = clubSessions.map((s) => s.id);
 
   const members = await getAllPlayersInClub(clubId);
