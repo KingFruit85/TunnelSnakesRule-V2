@@ -98,6 +98,17 @@ async function checkRoundTripAndConstraints(client) {
 
     console.log('Round-trip insert across players -> clubs -> club_members -> games -> sessions -> plays -> leaderboard_results succeeded.');
 
+    const sessionDeletedAtDefault = await client.query(`SELECT deleted_at FROM sessions WHERE id = $1`, [sessionId]);
+    if (sessionDeletedAtDefault.rows[0].deleted_at !== null) {
+      throw new Error(`Expected sessions.deleted_at to default to null, got ${JSON.stringify(sessionDeletedAtDefault.rows[0].deleted_at)}`);
+    }
+    await client.query(`UPDATE sessions SET deleted_at = now() WHERE id = $1`, [sessionId]);
+    const sessionDeletedAtUpdated = await client.query(`SELECT deleted_at FROM sessions WHERE id = $1`, [sessionId]);
+    if (sessionDeletedAtUpdated.rows[0].deleted_at === null) {
+      throw new Error('Expected sessions.deleted_at to round-trip a written timestamp, got null');
+    }
+    console.log('sessions.deleted_at column present, nullable, and round-trips correctly.');
+
     // Postgres marks a transaction aborted after any statement error, so each constraint-violation test
     // that's expected to fail needs a SAVEPOINT beforehand and a ROLLBACK TO after, to keep the
     // transaction usable for subsequent statements in the same test run.
