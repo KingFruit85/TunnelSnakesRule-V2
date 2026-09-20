@@ -1,0 +1,1 @@
+ALTER TABLE "leaderboard_results" ADD COLUMN "tiebreaker" integer;

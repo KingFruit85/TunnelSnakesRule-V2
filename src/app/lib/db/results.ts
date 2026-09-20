@@ -18,6 +18,7 @@ import {
 import { GameAndWinner, PlayerResult, BoardGame } from "@/app/lib/definitions";
 import { getBoardgameById } from "./games";
 import { resolveEffectiveRules, type EffectiveRules } from "./rules";
+import { pickLeaderboardWinner } from "./leaderboard";
 
 type LeaderboardResultRow = typeof leaderboardResults.$inferSelect;
 type TeamResultRow = typeof teamResults.$inferSelect;
@@ -128,11 +129,11 @@ export async function getEventWinner(playId: string): Promise<GameAndWinner> {
   }
 
   const [game] = await db.select().from(games).where(eq(games.id, play.gameId));
-  const highScoreWins = game?.scoringDirection !== "low";
-  const best = leaderboardRows.reduce((acc, row) =>
-    highScoreWins ? (row.score > acc.score ? row : acc) : (row.score < acc.score ? row : acc)
-  );
-  const [winningPlayer] = await db.select().from(players).where(eq(players.id, best.playerId));
+  const { winner } = pickLeaderboardWinner(leaderboardRows, game?.scoringDirection);
+  if (!winner) {
+    return { id: playId as any, winner: "Tied" };
+  }
+  const [winningPlayer] = await db.select().from(players).where(eq(players.id, winner.playerId));
   return { id: playId as any, winner: winningPlayer?.name ?? "Unknown" };
 }
 
@@ -269,8 +270,11 @@ export async function getSessionPlaySummaries(clubId: string, sessionId: string)
     if (leaderboardRows.length > 0) {
       const highWins = rules.scoringDirection !== "low";
       const sorted = [...leaderboardRows].sort((a, b) => (highWins ? b.score - a.score : a.score - b.score));
-      summary = `${nameFor(sorted[0].playerId)} won · ${sorted[0].score} pts`;
-      detail = sorted.map((r) => `${nameFor(r.playerId)} ${r.score}`).join(" · ");
+      const { winner } = pickLeaderboardWinner(leaderboardRows, rules.scoringDirection);
+      summary = winner ? `${nameFor(winner.playerId)} won · ${winner.score} pts` : `Tied · ${sorted[0].score} pts`;
+      detail = sorted
+        .map((r) => (r.tiebreaker !== null ? `${nameFor(r.playerId)} ${r.score} (${r.tiebreaker})` : `${nameFor(r.playerId)} ${r.score}`))
+        .join(" · ");
     } else if (teamRows.length > 0) {
       const winners = teamRows.filter((r) => r.won).map((r) => nameFor(r.playerId));
       const losers = teamRows.filter((r) => !r.won).map((r) => nameFor(r.playerId));
@@ -319,6 +323,7 @@ export type PlayEditData = {
   scoringDirection: EffectiveRules["scoringDirection"];
   participantIds: string[];
   scoresByPlayerId: Record<string, number>;
+  tiebreakersByPlayerId: Record<string, number>;
   teamByPlayerId: Record<string, string>;
   winningTeam: string | null;
   cooperativeWon: boolean | null;
@@ -363,6 +368,9 @@ export async function getPlayForEdit(clubId: string, playId: string): Promise<Pl
       ...base,
       participantIds: rows.map((r) => r.playerId),
       scoresByPlayerId: Object.fromEntries(rows.map((r) => [r.playerId, r.score])),
+      tiebreakersByPlayerId: Object.fromEntries(
+        rows.filter((r) => r.tiebreaker !== null).map((r) => [r.playerId, r.tiebreaker as number])
+      ),
       teamByPlayerId: {},
       winningTeam: null,
       cooperativeWon: null,
@@ -384,6 +392,7 @@ export async function getPlayForEdit(clubId: string, playId: string): Promise<Pl
         rules.winCondition === "team_scored"
           ? Object.fromEntries(rows.map((r) => [r.playerId, r.score ?? 0]))
           : {},
+      tiebreakersByPlayerId: {},
       teamByPlayerId: Object.fromEntries(rows.map((r) => [r.playerId, r.team])),
       winningTeam: winningRow?.team ?? null,
       cooperativeWon: null,
@@ -402,6 +411,7 @@ export async function getPlayForEdit(clubId: string, playId: string): Promise<Pl
       ...base,
       participantIds: outcomeRows.map((r) => r.playerId),
       scoresByPlayerId: {},
+      tiebreakersByPlayerId: {},
       teamByPlayerId: {},
       winningTeam: null,
       cooperativeWon: outcomeRows.some((r) => r.won),
@@ -414,6 +424,7 @@ export async function getPlayForEdit(clubId: string, playId: string): Promise<Pl
     ...base,
     participantIds: outcomeRows.map((r) => r.playerId),
     scoresByPlayerId: {},
+    tiebreakersByPlayerId: {},
     teamByPlayerId: {},
     winningTeam: null,
     cooperativeWon: null,

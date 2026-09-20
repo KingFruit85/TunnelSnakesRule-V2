@@ -31,6 +31,7 @@ type CheckedPlayerEntry = {
   playerId: string;
   score: string;
   team: string;
+  tiebreaker: string;
 };
 
 function parseCheckedPlayers(formData: FormData): CheckedPlayerEntry[] {
@@ -38,9 +39,9 @@ function parseCheckedPlayers(formData: FormData): CheckedPlayerEntry[] {
   for (const [key, value] of formData.entries()) {
     const [prefix, playerId] = key.split("_");
     if (prefix !== "player") continue;
-    const [playedGame, score, team] = value.toString().split(",");
+    const [playedGame, score, team, tiebreaker] = value.toString().split(",");
     if (playedGame === "true") {
-      entries.push({ playerId, score, team });
+      entries.push({ playerId, score, team, tiebreaker: tiebreaker ?? "" });
     }
   }
   return entries;
@@ -63,6 +64,7 @@ async function writeResultRows(
           playId,
           playerId: entry.playerId,
           score: Number(entry.score) || 0,
+          tiebreaker: entry.tiebreaker.trim() === "" ? null : Number(entry.tiebreaker),
         });
       }
       break;

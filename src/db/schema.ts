@@ -166,6 +166,11 @@ export const leaderboardResults = pgTable(
       .notNull()
       .references(() => players.id),
     score: integer("score").notNull(),
+    // Optional secondary value (e.g. 7 Wonders' total coins) used to break a
+    // tie on `score` alone. Only meaningful when compared against other
+    // tiebreaker values recorded for the same play - see
+    // pickLeaderboardWinner in lib/db/leaderboard.ts.
+    tiebreaker: integer("tiebreaker"),
   },
   (table) => [primaryKey({ columns: [table.playId, table.playerId] })]
 );

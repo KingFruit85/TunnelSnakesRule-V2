@@ -28,6 +28,7 @@ type TeamResultRow = typeof teamResults.$inferSelect;
 type OutcomeResultRow = typeof outcomeResults.$inferSelect;
 import { resolveEffectiveRules, type EffectiveRules } from "./rules";
 import { getAllPlayersInClub } from "./sessions";
+import { pickLeaderboardWinner } from "./leaderboard";
 
 export type ClubStatsRow = {
   playerId: string;
@@ -137,11 +138,8 @@ export async function getClubStats(clubId: string): Promise<ClubStats> {
       // getClubStats is intentionally more correct here; reconciling the two
       // is a known follow-up, out of scope for this task.
       const rules = await getRules(play.gameId);
-      const highScoreWins = rules.scoringDirection !== "low";
-      const best = leaderboardRows.reduce((acc, row) =>
-        highScoreWins ? (row.score > acc.score ? row : acc) : (row.score < acc.score ? row : acc)
-      );
-      winnerIds = [best.playerId];
+      const { winner } = pickLeaderboardWinner(leaderboardRows, rules.scoringDirection);
+      winnerIds = winner ? [winner.playerId] : [];
     } else if (teamRows.length > 0) {
       winnerIds = teamRows.filter((r) => r.won).map((r) => r.playerId);
     } else {

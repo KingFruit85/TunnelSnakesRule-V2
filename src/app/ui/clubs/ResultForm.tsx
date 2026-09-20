@@ -47,6 +47,9 @@ export default function ResultForm({
   const [scores, setScores] = useState<Record<string, string>>(() =>
     Object.fromEntries(members.map((m) => [m.id, String(initialData?.scoresByPlayerId[m.id] ?? "")]))
   );
+  const [tiebreakers, setTiebreakers] = useState<Record<string, string>>(() =>
+    Object.fromEntries(members.map((m) => [m.id, String(initialData?.tiebreakersByPlayerId[m.id] ?? "")]))
+  );
   const selectedGame = games.find((g) => g.id === gameId);
   const winCode = selectedGame?.winCondition ?? "";
   const roleOneLabel = selectedGame?.roleOneLabel ?? "Role one";
@@ -72,6 +75,16 @@ export default function ResultForm({
   const [notes, setNotes] = useState(initialData?.notes ?? "");
 
   const selectedMembers = members.filter((m) => checked[m.id]);
+
+  // Scores that at least two selected players currently share - used to
+  // surface a tiebreaker input only for players who actually need one,
+  // rather than cluttering every leaderboard entry with a field that's
+  // almost always irrelevant.
+  const tiedScoreCounts = selectedMembers.reduce<Record<string, number>>((acc, m) => {
+    const score = scores[m.id]?.trim();
+    if (score) acc[score] = (acc[score] ?? 0) + 1;
+    return acc;
+  }, {});
 
   const validationError = (() => {
     if (selectedMembers.length === 0) return "Select at least one player.";
@@ -125,7 +138,7 @@ export default function ResultForm({
         selectedMembers.map((m) => {
           const csv =
             winCode === "0"
-              ? `true,${scores[m.id] || "0"},`
+              ? `true,${scores[m.id] || "0"},,${tiebreakers[m.id] || ""}`
               : winCode === "1"
                 ? `true,,${teams[m.id]}`
                 : winCode === "6"
@@ -159,7 +172,16 @@ export default function ResultForm({
         </p>
       )}
 
-      <p className="mt-5 text-[14px] font-medium text-text">Who played?</p>
+      <div className="mt-5 flex items-center justify-between">
+        <p className="text-[14px] font-medium text-text">Who played?</p>
+        <button
+          type="button"
+          onClick={() => setChecked(Object.fromEntries(members.map((m) => [m.id, false])))}
+          className="text-[13px] font-semibold text-accent-700 underline"
+        >
+          Deselect all
+        </button>
+      </div>
       <div className="mt-2 flex flex-col gap-2">
         {members.map((m) => (
           <label key={m.id} className="flex items-center gap-3">
@@ -181,24 +203,45 @@ export default function ResultForm({
             {winCode === "6" ? "team total" : "score"} wins
           </p>
           <div className="mt-2 flex flex-col">
-            {selectedMembers.map((m) => (
-              <div
-                key={m.id}
-                className="-mt-px flex items-center justify-between border border-divider px-3 py-2 first:mt-0"
-              >
-                <label htmlFor={`score-${m.id}`} className="text-[14px] text-text">
-                  {m.name}
-                </label>
-                <input
-                  id={`score-${m.id}`}
-                  type="number"
-                  value={scores[m.id] ?? ""}
-                  onChange={(e) => setScores((prev) => ({ ...prev, [m.id]: e.target.value }))}
-                  className="w-20 border border-divider bg-surface px-2 py-1 text-right text-[14px] text-text"
-                />
-              </div>
-            ))}
+            {selectedMembers.map((m) => {
+              const isTied = winCode === "0" && (tiedScoreCounts[scores[m.id]?.trim()] ?? 0) > 1;
+              return (
+                <div
+                  key={m.id}
+                  className="-mt-px flex items-center justify-between border border-divider px-3 py-2 first:mt-0"
+                >
+                  <label htmlFor={`score-${m.id}`} className="text-[14px] text-text">
+                    {m.name}
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      id={`score-${m.id}`}
+                      type="number"
+                      value={scores[m.id] ?? ""}
+                      onChange={(e) => setScores((prev) => ({ ...prev, [m.id]: e.target.value }))}
+                      className="w-20 border border-divider bg-surface px-2 py-1 text-right text-[14px] text-text"
+                    />
+                    {isTied && (
+                      <input
+                        id={`tiebreaker-${m.id}`}
+                        type="number"
+                        aria-label={`${m.name} tiebreaker`}
+                        placeholder="Tiebreak"
+                        value={tiebreakers[m.id] ?? ""}
+                        onChange={(e) => setTiebreakers((prev) => ({ ...prev, [m.id]: e.target.value }))}
+                        className="w-24 border border-divider bg-surface px-2 py-1 text-right text-[14px] text-text"
+                      />
+                    )}
+                  </div>
+                </div>
+              );
+            })}
           </div>
+          {winCode === "0" && Object.values(tiedScoreCounts).some((count) => count > 1) && (
+            <p className="mt-2 text-[13px] text-muted-400">
+              Tied on score — enter a tiebreaker (e.g. coins) to decide the winner. Leave blank to record it as a tie.
+            </p>
+          )}
         </div>
       )}
 
