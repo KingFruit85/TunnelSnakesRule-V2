@@ -4,7 +4,7 @@
 // results-actions.ts - see the header comment in players.ts for why this
 // split exists.
 import "server-only";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "@/db/client";
 import {
   plays,
@@ -192,7 +192,7 @@ export async function getSessionPlaySummaries(clubId: string, sessionId: string)
   const [session] = await db
     .select({ id: sessions.id })
     .from(sessions)
-    .where(and(eq(sessions.id, sessionId), eq(sessions.clubId, clubId)));
+    .where(and(eq(sessions.id, sessionId), eq(sessions.clubId, clubId), isNull(sessions.deletedAt)));
   if (!session) {
     return [];
   }
@@ -349,7 +349,7 @@ export async function getPlayForEdit(clubId: string, playId: string): Promise<Pl
     .select({ id: plays.id, gameId: plays.gameId, notes: plays.notes })
     .from(plays)
     .innerJoin(sessions, eq(plays.sessionId, sessions.id))
-    .where(and(eq(plays.id, playId), eq(sessions.clubId, clubId)));
+    .where(and(eq(plays.id, playId), eq(sessions.clubId, clubId), isNull(sessions.deletedAt)));
   if (!play) {
     return null;
   }
