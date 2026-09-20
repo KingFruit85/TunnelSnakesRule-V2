@@ -7,7 +7,7 @@
 // sessions-actions.ts instead - see the header comment in players.ts for
 // why this split exists.
 import "server-only";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db/client";
@@ -71,7 +71,7 @@ export async function getAllClubSessionNames(clubId: string): Promise<string[]> 
   const rows = await db
     .select({ name: sessions.name })
     .from(sessions)
-    .where(eq(sessions.clubId, clubId));
+    .where(and(eq(sessions.clubId, clubId), isNull(sessions.deletedAt)));
   return rows.map((row) => row.name ?? "");
 }
 
@@ -101,7 +101,7 @@ export async function getAllActiveSessionDetails(clubId: string): Promise<GameSe
   const rows = await db
     .select()
     .from(sessions)
-    .where(and(eq(sessions.active, true), eq(sessions.clubId, clubId)));
+    .where(and(eq(sessions.active, true), eq(sessions.clubId, clubId), isNull(sessions.deletedAt)));
   return Promise.all(rows.map(toGameSession));
 }
 
@@ -109,7 +109,7 @@ export async function getAllInactiveSessions(clubId: string): Promise<GameSessio
   const rows = await db
     .select()
     .from(sessions)
-    .where(and(eq(sessions.active, false), eq(sessions.clubId, clubId)));
+    .where(and(eq(sessions.active, false), eq(sessions.clubId, clubId), isNull(sessions.deletedAt)));
   return Promise.all(rows.map(toGameSession));
 }
 
@@ -124,7 +124,7 @@ export async function getSessionDetails(id: string, clubId: string): Promise<Gam
   const rows = await db
     .select()
     .from(sessions)
-    .where(and(eq(sessions.id, id), eq(sessions.clubId, clubId)));
+    .where(and(eq(sessions.id, id), eq(sessions.clubId, clubId), isNull(sessions.deletedAt)));
   return Promise.all(rows.map(toGameSession));
 }
 
