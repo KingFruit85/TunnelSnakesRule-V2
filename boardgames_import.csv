@@ -63,7 +63,7 @@ PsychoBabble,hidden_traitor,,Sane,Insane,Draw,"LOW CONFIDENCE - social deduction
 Quacks of Quedlinburg,leaderboard,high,,,,
 Regenwurmer (Heckmeck),leaderboard,high,,,,
 Roam,leaderboard,high,,,,LOW CONFIDENCE - could not confirm scoring mechanic
-Rummikub,single_winner,,,,,First to empty their rack
+Rummikub,leaderboard,high,,,,"Official rules: first to empty your rack; scored as the winner taking the sum of everyone else's remaining tile values (positive) while everyone else takes the negative of their own remaining tiles - highest score is always the winner, so tracked as leaderboard to preserve the actual point totals rather than just who won"
 Saboteur,leaderboard,high,,,,"Official rules are hidden-role (Miners vs Saboteurs) per round, but this club tracks cumulative gold nugget score across rounds instead of recording round-by-round role outcomes, so tracked as highest gold score"
 Sagrada,leaderboard,high,,,,
 Scotland Yard,team_based,,,,,Mr X vs Detectives
