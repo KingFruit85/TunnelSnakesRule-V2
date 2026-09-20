@@ -143,6 +143,7 @@ export const sessions = pgTable("sessions", {
   active: boolean("active").notNull(),
   notes: text("notes"),
   imageUrls: jsonb("image_urls"),
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
 });
 
 export const plays = pgTable("plays", {
