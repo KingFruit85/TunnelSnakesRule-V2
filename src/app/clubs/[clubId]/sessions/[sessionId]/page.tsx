@@ -3,7 +3,7 @@ import { auth } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { Trophy, Pencil } from "lucide-react";
-import { getClubDetails } from "@/app/lib/db/clubs";
+import { getClubDetails, checkIfPlayerIsClubOwner } from "@/app/lib/db/clubs";
 import { checkIfPlayerIsClubMember } from "@/app/lib/db/players";
 import { getSessionDetails } from "@/app/lib/db/sessions";
 import { getAllBoardgames } from "@/app/lib/db/games";
@@ -17,6 +17,7 @@ import { PRESS_SCALE_CLASS } from "@/app/ui/ds/tint";
 import SessionNotesEditor from "@/app/ui/clubs/SessionNotesEditor";
 import PhotoGrid from "@/app/ui/clubs/PhotoGrid";
 import FinishReopenButton from "@/app/ui/clubs/FinishReopenButton";
+import DeleteSessionButton from "@/app/ui/clubs/DeleteSessionButton";
 
 export default async function SessionDetailPage({
   params,
@@ -29,6 +30,8 @@ export default async function SessionDetailPage({
 
   const isMember = await checkIfPlayerIsClubMember(userId, clubId);
   if (!isMember) redirect("/clubs");
+
+  const isOwner = await checkIfPlayerIsClubOwner(clubId, userId);
 
   const [club, sessionRows, games, plays] = await Promise.all([
     getClubDetails(clubId),
@@ -62,7 +65,8 @@ export default async function SessionDetailPage({
       <div className="flex flex-1 flex-col">
         <SessionNotesEditor sessionId={sessionId} initialNotes={session.notes ?? ""} />
         <PhotoGrid sessionId={sessionId} clubId={clubId} images={images} />
-        <div className="flex justify-end px-5 pb-2">
+        <div className="flex items-center justify-end gap-2 px-5 pb-2">
+          {isOwner && <DeleteSessionButton sessionId={sessionId} clubId={clubId} />}
           <FinishReopenButton sessionId={sessionId} active={session.active} notes={session.notes ?? ""} />
         </div>
 
