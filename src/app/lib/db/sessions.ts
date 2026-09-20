@@ -138,7 +138,7 @@ export async function addImageToSession(blobUri: string, sessionId: string, club
   const [session] = await db
     .select()
     .from(sessions)
-    .where(and(eq(sessions.id, sessionId), eq(sessions.clubId, clubId)));
+    .where(and(eq(sessions.id, sessionId), eq(sessions.clubId, clubId), isNull(sessions.deletedAt)));
   if (!session) {
     throw new Error(`Session ${sessionId} not found in club ${clubId}`);
   }

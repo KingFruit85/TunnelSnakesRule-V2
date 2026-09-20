@@ -10,7 +10,7 @@
 // This is the module the schema spec's invariants are about: these two
 // functions are the *only* places that resolve a play's effective win
 // condition and write to one of the three result tables.
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { v4 as uuidv4 } from "uuid";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -186,7 +186,10 @@ export async function recordPlayResults(formData: FormData) {
   // caller can set independently of sessionId would let a member of one
   // club record results against another club's session (the same class of
   // cross-tenant IDOR already fixed in addImageToSession).
-  const [session] = await db.select().from(sessions).where(eq(sessions.id, sessionId));
+  const [session] = await db
+    .select()
+    .from(sessions)
+    .where(and(eq(sessions.id, sessionId), isNull(sessions.deletedAt)));
   if (!session) {
     throw new Error(`Session ${sessionId} not found`);
   }
@@ -233,7 +236,10 @@ export async function updatePlayResults(playId: string, formData: FormData) {
     throw new Error(`Play ${playId} not found`);
   }
 
-  const [session] = await db.select().from(sessions).where(eq(sessions.id, play.sessionId));
+  const [session] = await db
+    .select()
+    .from(sessions)
+    .where(and(eq(sessions.id, play.sessionId), isNull(sessions.deletedAt)));
   if (!session) {
     throw new Error(`Session ${play.sessionId} not found`);
   }
