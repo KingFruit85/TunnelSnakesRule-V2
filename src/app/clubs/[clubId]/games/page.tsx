@@ -7,7 +7,7 @@ import { renameGame, mergeGame } from "@/app/lib/db/games-actions";
 import AppShell from "@/app/ui/ds/AppShell";
 import BackHeader from "@/app/ui/ds/BackHeader";
 import EmptyState from "@/app/ui/ds/EmptyState";
-import RenameMergeControls from "@/app/ui/clubs/RenameMergeControls";
+import GamesList from "@/app/ui/clubs/GamesList";
 
 export default async function ClubGamesPage({ params }: { params: Promise<{ clubId: string }> }) {
   const { clubId } = await params;
@@ -37,25 +37,14 @@ export default async function ClubGamesPage({ params }: { params: Promise<{ club
       {games.length === 0 ? (
         <EmptyState title="No games yet" helper="Add a game before recording results." />
       ) : (
-        <div className="border-t-2 border-divider">
-          {games.map((game) => (
-            <div key={game.id} className="border-b border-divider">
-              <div className="flex flex-wrap items-center gap-3 px-5 py-3">
-                <span className="flex-1 text-[15px] text-text">{game.name}</span>
-                {isOwner && (
-                  <RenameMergeControls
-                    id={game.id}
-                    clubId={clubId}
-                    currentName={game.name}
-                    mergeOptions={mergeOptions}
-                    renameAction={renameGame}
-                    mergeAction={mergeGame}
-                  />
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
+        <GamesList
+          clubId={clubId}
+          games={games}
+          isOwner={isOwner}
+          mergeOptions={mergeOptions}
+          renameAction={renameGame}
+          mergeAction={mergeGame}
+        />
       )}
     </AppShell>
   );
