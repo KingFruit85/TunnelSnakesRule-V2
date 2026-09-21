@@ -1,11 +1,13 @@
 import { auth } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { ChevronRight, BarChart, History } from "lucide-react";
-import { getClubDetails } from "@/app/lib/db/clubs";
+import { ChevronRight, BarChart, History, ClipboardList } from "lucide-react";
+import { getClubDetails, checkIfPlayerIsClubOwner } from "@/app/lib/db/clubs";
 import { getAllPlayersInClub, getAllActiveSessionDetails, getAllInactiveSessions } from "@/app/lib/db/sessions";
 import { getAllBoardgames } from "@/app/lib/db/games";
 import { getAllAcessRequests, checkIfPlayerIsClubMember } from "@/app/lib/db/players";
+import { getReviewQueue } from "@/app/lib/db/import-review-actions";
+import { getSessionAttendanceCounts } from "@/app/lib/db/stats";
 import AppShell from "@/app/ui/ds/AppShell";
 import BackHeader from "@/app/ui/ds/BackHeader";
 import SectionHeader from "@/app/ui/ds/SectionHeader";
@@ -23,15 +25,20 @@ export default async function ClubDetailPage({ params }: { params: Promise<{ clu
   const isMember = await checkIfPlayerIsClubMember(userId, clubId);
   if (!isMember) redirect("/clubs");
 
-  const [club, members, games, activeSessions, previousSessions, requests] = await Promise.all([
-    getClubDetails(clubId),
-    getAllPlayersInClub(clubId),
-    getAllBoardgames(clubId),
-    getAllActiveSessionDetails(clubId),
-    getAllInactiveSessions(clubId),
-    getAllAcessRequests(clubId),
-  ]);
+  const [club, members, games, activeSessions, previousSessions, requests, isOwner, reviewQueue, attendanceCounts] =
+    await Promise.all([
+      getClubDetails(clubId),
+      getAllPlayersInClub(clubId),
+      getAllBoardgames(clubId),
+      getAllActiveSessionDetails(clubId),
+      getAllInactiveSessions(clubId),
+      getAllAcessRequests(clubId),
+      checkIfPlayerIsClubOwner(clubId, userId),
+      getReviewQueue(clubId),
+      getSessionAttendanceCounts(clubId),
+    ]);
   const totalSessions = activeSessions.length + previousSessions.length;
+  const pendingReviewCount = reviewQueue.filter((item) => !item.dismissed).length;
 
   return (
     <AppShell>
@@ -49,12 +56,22 @@ export default async function ClubDetailPage({ params }: { params: Promise<{ clu
             </p>
           </div>
         </div>
-        <LinkButton href={`/clubs/${clubId}/stats`} variant="secondary" compact>
-          <span className="flex items-center gap-1.5">
-            <BarChart size={14} strokeWidth={2} />
-            Stats
-          </span>
-        </LinkButton>
+        <div className="flex items-center gap-2">
+          {isOwner && pendingReviewCount > 0 && (
+            <LinkButton href={`/clubs/${clubId}/import-review`} variant="secondary" compact>
+              <span className="flex items-center gap-1.5">
+                <ClipboardList size={14} strokeWidth={2} />
+                Import review ({pendingReviewCount})
+              </span>
+            </LinkButton>
+          )}
+          <LinkButton href={`/clubs/${clubId}/stats`} variant="secondary" compact>
+            <span className="flex items-center gap-1.5">
+              <BarChart size={14} strokeWidth={2} />
+              Stats
+            </span>
+          </LinkButton>
+        </div>
       </div>
 
       <SectionHeader
@@ -123,7 +140,9 @@ export default async function ClubDetailPage({ params }: { params: Promise<{ clu
         {members.map((member) => (
           <div key={member.id} className="flex items-center gap-3 border-b border-divider px-5 py-3">
             <InitialSquare label={member.name} size={34} variant="accentTint" />
-            <span className="flex-1 text-[14px] text-text">{member.name}</span>
+            <span className="flex-1 text-[14px] text-text">
+              {member.name} <span className="text-text opacity-55">({attendanceCounts.get(member.id) ?? 0})</span>
+            </span>
             {member.id === club.owner && <Tag variant="neutral">Owner</Tag>}
           </div>
         ))}
