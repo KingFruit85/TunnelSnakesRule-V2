@@ -48,7 +48,8 @@ export default async function ClubStatsPage({ params }: { params: Promise<{ club
                 <div className="flex-1">
                   <p className="text-[15px] text-text">{row.name}</p>
                   <p className="text-[12px] text-text opacity-55">
-                    {row.played} {row.played === 1 ? "game played" : "games played"}
+                    {row.played} {row.played === 1 ? "game played" : "games played"} ·{" "}
+                    {Math.round((row.wins / row.played) * 100)}% win rate
                   </p>
                 </div>
                 <span className="text-[17px] font-bold text-accent-700">{row.wins}</span>
