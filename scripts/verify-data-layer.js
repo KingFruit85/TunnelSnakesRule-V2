@@ -494,6 +494,111 @@ async function main() {
     console.log('stats.ts getClubStats OK (leaderboard direction + outcome-based winners + non-member exclusion + wins-desc sort + yetToPlay partition)');
 
     // ------------------------------------------------------------------
+    // 6b. stats.ts - getGameStatsForClub. A dedicated game and two
+    //    explicitly-dated sessions so first/lastPlayedAt can be asserted
+    //    precisely, rather than relying on timing between fixtures
+    //    created moments apart elsewhere in this script.
+    // ------------------------------------------------------------------
+    const [gameDateRange] = await db
+      .insert(schema.games)
+      .values({ name: `${MARKER}-Date Range Game`, winCondition: 'single_winner', scoringDirection: null })
+      .returning();
+    fixtures.gameIds.push(gameDateRange.id);
+
+    const [sessionOld] = await db
+      .insert(schema.sessions)
+      .values({ clubId: club.id, name: `${MARKER}-Old Session`, date: new Date('2020-01-01'), active: false })
+      .returning();
+    const [sessionNew] = await db
+      .insert(schema.sessions)
+      .values({ clubId: club.id, name: `${MARKER}-New Session`, date: new Date('2024-06-15'), active: false })
+      .returning();
+    fixtures.sessionIds.push(sessionOld.id, sessionNew.id);
+
+    const [playOld] = await db
+      .insert(schema.plays)
+      .values({ sessionId: sessionOld.id, gameId: gameDateRange.id })
+      .returning();
+    const [playNew] = await db
+      .insert(schema.plays)
+      .values({ sessionId: sessionNew.id, gameId: gameDateRange.id })
+      .returning();
+    fixtures.playIds.push(playOld.id, playNew.id);
+
+    await db.insert(schema.outcomeResults).values([
+      { playId: playOld.id, playerId: memberPlayer.id, won: true },
+      { playId: playOld.id, playerId: ownerPlayer.id, won: false },
+      { playId: playNew.id, playerId: memberPlayer.id, won: false },
+      { playId: playNew.id, playerId: ownerPlayer.id, won: true },
+    ]);
+
+    const gameStats = await stats.getGameStatsForClub(club.id, gameDateRange.id);
+    assertEqual(gameStats.gameName, `${MARKER}-Date Range Game`, 'getGameStatsForClub should resolve the game name');
+    assertEqual(gameStats.timesPlayed, 2, 'getGameStatsForClub timesPlayed should count both fixture plays of this game');
+    assertEqual(
+      gameStats.firstPlayedAt.getTime(),
+      sessionOld.date.getTime(),
+      'getGameStatsForClub firstPlayedAt should be the earlier session date'
+    );
+    assertEqual(
+      gameStats.lastPlayedAt.getTime(),
+      sessionNew.date.getTime(),
+      'getGameStatsForClub lastPlayedAt should be the later session date'
+    );
+
+    const dateRangeMemberRow = gameStats.leaderboard.find((r) => r.playerId === memberPlayer.id);
+    assert(dateRangeMemberRow, 'getGameStatsForClub leaderboard should include memberPlayer');
+    assertEqual(dateRangeMemberRow.played, 2, 'memberPlayer should show played:2 for this game');
+    assertEqual(dateRangeMemberRow.wins, 1, 'memberPlayer should show wins:1 for this game (won playOld only)');
+
+    const dateRangeOwnerRow = gameStats.leaderboard.find((r) => r.playerId === ownerPlayer.id);
+    assert(dateRangeOwnerRow, 'getGameStatsForClub leaderboard should include ownerPlayer');
+    assertEqual(dateRangeOwnerRow.played, 2, 'ownerPlayer should show played:2 for this game');
+    assertEqual(dateRangeOwnerRow.wins, 1, 'ownerPlayer should show wins:1 for this game (won playNew only)');
+
+    // gameVariant (fixture from step 3) has never been played by this
+    // club - proves the zero-plays branch short-circuits cleanly.
+    const noPlaysStats = await stats.getGameStatsForClub(club.id, gameVariant.id);
+    assertEqual(noPlaysStats.timesPlayed, 0, 'getGameStatsForClub timesPlayed should be 0 for a never-played game');
+    assertEqual(noPlaysStats.firstPlayedAt, null, 'getGameStatsForClub firstPlayedAt should be null for a never-played game');
+    assertEqual(noPlaysStats.lastPlayedAt, null, 'getGameStatsForClub lastPlayedAt should be null for a never-played game');
+    assertEqual(noPlaysStats.leaderboard.length, 0, 'getGameStatsForClub leaderboard should be empty for a never-played game');
+
+    console.log('stats.ts getGameStatsForClub OK (timesPlayed + first/lastPlayedAt + per-game win rates + never-played branch)');
+
+    // ------------------------------------------------------------------
+    // 6c. stats.ts - getSessionAttendanceCounts. Reuses every session/play
+    //    fixture created so far for this club - session (step 4/5, 3 plays:
+    //    memberPlayer + otherPlayer), statsSession (step 6, 2 plays:
+    //    ownerPlayer + memberPlayer + otherPlayer), sessionOld and
+    //    sessionNew (step 6b, 1 play each: memberPlayer + ownerPlayer).
+    //    Each player's expected count is the number of DISTINCT sessions
+    //    they appear in, not the number of plays - otherPlayer plays 3
+    //    times in `session` alone but should only count once for it.
+    // ------------------------------------------------------------------
+    const attendanceCounts = await stats.getSessionAttendanceCounts(club.id);
+    assertEqual(
+      attendanceCounts.get(memberPlayer.id),
+      4,
+      'memberPlayer should have attended 4 distinct sessions (session, statsSession, sessionOld, sessionNew)'
+    );
+    assertEqual(
+      attendanceCounts.get(otherPlayer.id),
+      2,
+      'otherPlayer should have attended 2 distinct sessions (session, statsSession) despite playing 3 times in session alone'
+    );
+    assertEqual(
+      attendanceCounts.get(ownerPlayer.id),
+      3,
+      'ownerPlayer should have attended 3 distinct sessions (statsSession, sessionOld, sessionNew)'
+    );
+    assert(
+      !attendanceCounts.has(fourthPlayer.id),
+      'getSessionAttendanceCounts should have no entry for fourthPlayer, who never played'
+    );
+    console.log('stats.ts getSessionAttendanceCounts OK (distinct-session counts per player, not per-play)');
+
+    // ------------------------------------------------------------------
     // 7. results.ts - getSessionPlaySummaries. One play per win condition,
     //    reusing the club/session fixtures already in scope (club.id,
     //    memberPlayer, ownerPlayer, statsSession from step 6 above), plus
