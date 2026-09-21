@@ -9,6 +9,7 @@ import InitialSquare from "@/app/ui/ds/InitialSquare";
 import Tag from "@/app/ui/ds/Tag";
 import EmptyState from "@/app/ui/ds/EmptyState";
 import RenameMergeControls from "@/app/ui/clubs/RenameMergeControls";
+import RemoveMemberButton from "@/app/ui/clubs/RemoveMemberButton";
 
 export default async function PlayersTabPage() {
   const { userId } = await auth();
@@ -50,14 +51,19 @@ export default async function PlayersTabPage() {
                     <span className="flex-1 text-[15px] text-text">{player.name}</span>
                     <Tag variant="neutral">{club.name}</Tag>
                     {club.owner === viewerPlayerId && (
-                      <RenameMergeControls
-                        id={player.id}
-                        clubId={club.id}
-                        currentName={player.name}
-                        mergeOptions={mergeOptions}
-                        renameAction={renamePlayer}
-                        mergeAction={mergePlayer}
-                      />
+                      <>
+                        <RenameMergeControls
+                          id={player.id}
+                          clubId={club.id}
+                          currentName={player.name}
+                          mergeOptions={mergeOptions}
+                          renameAction={renamePlayer}
+                          mergeAction={mergePlayer}
+                        />
+                        {player.id !== viewerPlayerId && (
+                          <RemoveMemberButton playerId={player.id} playerName={player.name} clubId={club.id} />
+                        )}
+                      </>
                     )}
                   </div>
                 </div>

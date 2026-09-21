@@ -136,6 +136,45 @@ export async function renamePlayer(playerId: string, clubId: string, name: strin
   revalidatePath("/players");
 }
 
+export async function removePlayerFromClub(playerId: string, clubId: string) {
+  const { userId } = await auth();
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+  const isOwner = await checkIfPlayerIsClubOwner(clubId, userId);
+  if (!isOwner) {
+    throw new Error("Forbidden");
+  }
+  // Same cross-tenant scope check as renamePlayer/mergePlayer above -
+  // without it, any club owner could pass any playerId at all and remove a
+  // player who has nothing to do with their club.
+  const [membership] = await db
+    .select()
+    .from(clubMembers)
+    .where(and(eq(clubMembers.playerId, playerId), eq(clubMembers.clubId, clubId)));
+  if (!membership) {
+    throw new Error("Forbidden");
+  }
+  // The owner is themselves a clubMembers row (see addNewClub), and every
+  // page gates on checkIfPlayerIsClubMember - removing it would lock the
+  // owner out of their own club.
+  const [club] = await db.select().from(clubs).where(eq(clubs.id, clubId));
+  if (club?.ownerId === playerId) {
+    throw new Error("Cannot remove the club owner");
+  }
+
+  // Historical result rows (leaderboard/team/outcome) are left untouched -
+  // this only revokes current membership, the same distinction
+  // getAllPlayersBySessionId's historical roster already relies on
+  // elsewhere (see its header comment / the otherPlayer fixture in
+  // verify-data-layer.js).
+  await db
+    .delete(clubMembers)
+    .where(and(eq(clubMembers.playerId, playerId), eq(clubMembers.clubId, clubId)));
+  revalidatePath("/players");
+  revalidatePath(`/clubs/${clubId}`);
+}
+
 // Moves every result row and club membership from `fromId` to `toId`, then
 // deletes `fromId`. A result-table row only moves when `toId` doesn't
 // already have a row for that same play - the three result tables' primary
@@ -183,13 +222,21 @@ export async function mergePlayer(fromId: string, toId: string, clubId: string) 
   // scope check as renamePlayer - without it, any club owner could merge
   // any player in the system), AND neither side may belong to any OTHER
   // club. reassignResultRows/the membership migration below act on a
-  // player's data globally, not scoped to clubId - if fromId or toId also
-  // belonged to some other club, this merge would silently move that
-  // other club's results and delete/migrate its membership row too,
-  // without that club's owner ever being part of this request. Import
-  // cleanup - the actual use case for this feature - virtually always
-  // involves players who only exist in the one club being imported into,
-  // so this doesn't block the common case; it blocks the cross-tenant one.
+  // player's data globally, not scoped to clubId - if fromId also belonged
+  // to some other club, this merge would silently move that other club's
+  // results and delete/migrate its membership row too, without that club's
+  // owner ever being part of this request. Import cleanup - the actual use
+  // case for this feature - virtually always involves players who only
+  // exist in the one club being imported into, so this doesn't block the
+  // common case; it blocks the cross-tenant one.
+  //
+  // Only fromId's outside memberships matter here, not toId's - toId keeps
+  // every membership/result row it already had untouched by this merge
+  // (reassignResultRows and the membership migration below only ever move
+  // or delete fromId's rows), so toId belonging to some other club the
+  // caller doesn't own is not itself a cross-tenant risk. Checking toId too
+  // would just block legitimate merges into a multi-club owner's player,
+  // like the club owner's own real account absorbing a stray unlinked one.
   const allMemberships = await db
     .select({ playerId: clubMembers.playerId, clubId: clubMembers.clubId })
     .from(clubMembers)
@@ -202,10 +249,10 @@ export async function mergePlayer(fromId: string, toId: string, clubId: string) 
     throw new Error("Forbidden");
   }
 
-  const hasOutsideMembership = allMemberships.some((m) => m.clubId !== clubId);
+  const hasOutsideMembership = allMemberships.some((m) => m.playerId === fromId && m.clubId !== clubId);
   if (hasOutsideMembership) {
     throw new Error(
-      "Cannot merge players who belong to other clubs - this merge would affect data outside this club"
+      "Cannot merge a player who belongs to other clubs - this merge would affect data outside this club"
     );
   }
 
