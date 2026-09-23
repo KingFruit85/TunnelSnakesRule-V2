@@ -2,7 +2,7 @@
 import { auth } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { Trophy, Pencil } from "lucide-react";
+import { Trophy, Pencil, Ban } from "lucide-react";
 import { getClubDetails, checkIfPlayerIsClubOwner } from "@/app/lib/db/clubs";
 import { checkIfPlayerIsClubMember } from "@/app/lib/db/players";
 import { getSessionDetails } from "@/app/lib/db/sessions";
@@ -94,8 +94,15 @@ export default async function SessionDetailPage({
         ) : (
           <div className="border-t border-divider pb-2">
             {plays.map((play) => (
-              <div key={play.playId} className="flex gap-3 border-b border-divider px-5 py-3">
-                <Trophy size={18} strokeWidth={2} className="mt-0.5 shrink-0 text-accent" />
+              <div
+                key={play.playId}
+                className={`flex gap-3 border-b border-divider px-5 py-3 ${play.dnf ? "opacity-60" : ""}`}
+              >
+                {play.dnf ? (
+                  <Ban size={18} strokeWidth={2} className="mt-0.5 shrink-0 text-text opacity-55" />
+                ) : (
+                  <Trophy size={18} strokeWidth={2} className="mt-0.5 shrink-0 text-accent" />
+                )}
                 <div className="flex-1">
                   <p className="text-[15.5px] font-semibold text-text">{play.gameName}</p>
                   <p className="text-[13px] text-text">{play.summary}</p>

@@ -165,7 +165,9 @@ export async function getClubStats(clubId: string): Promise<ClubStats> {
 
   return {
     sessionCount: clubSessions.length,
-    playCount: sessionPlays.length,
+    // Excludes DNF plays - "results logged" should count plays that actually
+    // produced a result, not ones abandoned partway through.
+    playCount: sessionPlays.filter((p) => !p.dnf).length,
     leaderboard,
     yetToPlay,
   };
@@ -207,10 +209,14 @@ export async function getGameStatsForClub(clubId: string, gameId: string): Promi
   };
   if (sessionIds.length === 0) return empty;
 
-  const gamePlays = await db
+  const allGamePlays = await db
     .select()
     .from(plays)
     .where(and(inArray(plays.sessionId, sessionIds), eq(plays.gameId, gameId)));
+  // DNF plays are excluded entirely from this view - timesPlayed,
+  // first/lastPlayedAt, and the win-rate leaderboard should all describe
+  // completed plays, not attempts abandoned partway through.
+  const gamePlays = allGamePlays.filter((p) => !p.dnf);
   if (gamePlays.length === 0) return empty;
 
   const playIds = gamePlays.map((p) => p.id);

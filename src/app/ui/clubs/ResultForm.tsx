@@ -73,6 +73,7 @@ export default function ResultForm({
   const [coopWon, setCoopWon] = useState(initialData?.cooperativeWon ?? true);
   const [pickedPlayerId, setPickedPlayerId] = useState(initialData?.pickedPlayerId ?? "");
   const [notes, setNotes] = useState(initialData?.notes ?? "");
+  const [dnf, setDnf] = useState(initialData?.dnf ?? false);
 
   const selectedMembers = members.filter((m) => checked[m.id]);
 
@@ -87,6 +88,7 @@ export default function ResultForm({
   }, {});
 
   const validationError = (() => {
+    if (dnf) return null;
     if (selectedMembers.length === 0) return "Select at least one player.";
     if (
       (winCode === "0" || winCode === "6") &&
@@ -127,31 +129,36 @@ export default function ResultForm({
       {mode === "add" && <input type="hidden" name="sessionId" value={sessionId} />}
       <input type="hidden" name="gameId" value={gameId} />
       <input type="hidden" name="gameResultNotes" value={notes} />
+      <input type="hidden" name="dnf" value={dnf ? "true" : "false"} />
 
-      {winCode === "1" && <input type="hidden" name="winner" value={winningTeam} />}
-      {winCode === "2" && <input type="hidden" name="winner" value={coopWon ? "Players" : "Game"} />}
-      {winCode === "3" && <input type="hidden" name="winner" value={pickedPlayerId} />}
-      {winCode === "4" && <input type="hidden" name="loser" value={pickedPlayerId} />}
-      {winCode === "5" && <input type="hidden" name="winner" value={winningTeam} />}
+      {!dnf && (
+        <>
+          {winCode === "1" && <input type="hidden" name="winner" value={winningTeam} />}
+          {winCode === "2" && <input type="hidden" name="winner" value={coopWon ? "Players" : "Game"} />}
+          {winCode === "3" && <input type="hidden" name="winner" value={pickedPlayerId} />}
+          {winCode === "4" && <input type="hidden" name="loser" value={pickedPlayerId} />}
+          {winCode === "5" && <input type="hidden" name="winner" value={winningTeam} />}
 
-      {(winCode === "0" || winCode === "1" || winCode === "2" || winCode === "6") &&
-        selectedMembers.map((m) => {
-          const csv =
-            winCode === "0"
-              ? `true,${scores[m.id] || "0"},,${tiebreakers[m.id] || ""}`
-              : winCode === "1"
-                ? `true,,${teams[m.id]}`
-                : winCode === "6"
-                  ? `true,${scores[m.id] || "0"},${teams[m.id]}`
-                  : `true,,`;
-          return <input key={m.id} type="hidden" name={`player_${m.id}`} value={csv} />;
-        })}
-      {winCode === "5" &&
-        selectedMembers.map((m) => (
-          <input key={m.id} type="hidden" name={`player_${m.id}`} value={`true,,${teams[m.id]}`} />
-        ))}
-      {(winCode === "3" || winCode === "4") &&
-        selectedMembers.map((m) => <input key={m.id} type="hidden" name="participant" value={m.id} />)}
+          {(winCode === "0" || winCode === "1" || winCode === "2" || winCode === "6") &&
+            selectedMembers.map((m) => {
+              const csv =
+                winCode === "0"
+                  ? `true,${scores[m.id] || "0"},,${tiebreakers[m.id] || ""}`
+                  : winCode === "1"
+                    ? `true,,${teams[m.id]}`
+                    : winCode === "6"
+                      ? `true,${scores[m.id] || "0"},${teams[m.id]}`
+                      : `true,,`;
+              return <input key={m.id} type="hidden" name={`player_${m.id}`} value={csv} />;
+            })}
+          {winCode === "5" &&
+            selectedMembers.map((m) => (
+              <input key={m.id} type="hidden" name={`player_${m.id}`} value={`true,,${teams[m.id]}`} />
+            ))}
+          {(winCode === "3" || winCode === "4") &&
+            selectedMembers.map((m) => <input key={m.id} type="hidden" name="participant" value={m.id} />)}
+        </>
+      )}
 
       <label className="text-[14px] font-medium text-text" htmlFor="game">
         Game
@@ -172,7 +179,19 @@ export default function ResultForm({
         </p>
       )}
 
-      <div className="mt-5 flex items-center justify-between">
+      <label className="mt-5 flex items-center gap-3">
+        <input
+          type="checkbox"
+          checked={dnf}
+          onChange={(e) => setDnf(e.target.checked)}
+          className="h-[18px] w-[18px] accent-accent"
+        />
+        <span className="text-[14px] text-text">Did not finish (DNF) — no winner, doesn&apos;t count towards stats</span>
+      </label>
+
+      {!dnf && (
+        <>
+          <div className="mt-5 flex items-center justify-between">
         <p className="text-[14px] font-medium text-text">Who played?</p>
         <button
           type="button"
@@ -396,6 +415,8 @@ export default function ResultForm({
             </button>
           </div>
         </div>
+      )}
+        </>
       )}
 
       <label className="mt-5 text-[14px] font-medium text-text" htmlFor="resultNotes">

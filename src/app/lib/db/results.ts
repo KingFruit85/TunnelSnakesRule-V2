@@ -88,6 +88,9 @@ export async function getEventWinner(playId: string): Promise<GameAndWinner> {
   if (!play) {
     return { id: playId as any, winner: "" };
   }
+  if (play.dnf) {
+    return { id: playId as any, winner: "DNF" };
+  }
 
   const [teamRows, outcomeRows] = await Promise.all([
     db.select().from(teamResults).where(eq(teamResults.playId, playId)),
@@ -170,6 +173,7 @@ export type PlaySummary = {
   summary: string;
   detail: string;
   notes: string | null;
+  dnf: boolean;
 };
 
 // Computes the design doc's per-play summary/detail strings ("Holly won ·
@@ -267,7 +271,10 @@ export async function getSessionPlaySummaries(clubId: string, sessionId: string)
     let summary = "";
     let detail = "";
 
-    if (leaderboardRows.length > 0) {
+    if (play.dnf) {
+      summary = "DNF";
+      detail = "Did not finish";
+    } else if (leaderboardRows.length > 0) {
       const highWins = rules.scoringDirection !== "low";
       const sorted = [...leaderboardRows].sort((a, b) => (highWins ? b.score - a.score : a.score - b.score));
       const { winner } = pickLeaderboardWinner(leaderboardRows, rules.scoringDirection);
@@ -311,6 +318,7 @@ export async function getSessionPlaySummaries(clubId: string, sessionId: string)
       summary,
       detail,
       notes: play.notes,
+      dnf: play.dnf,
     });
   }
   return summaries;
@@ -328,6 +336,7 @@ export type PlayEditData = {
   winningTeam: string | null;
   cooperativeWon: boolean | null;
   pickedPlayerId: string | null;
+  dnf: boolean;
 };
 
 // Rehydrates an existing play's raw result data for the Edit result screen.
@@ -346,7 +355,7 @@ export type PlayEditData = {
 // returns null instead of leaking data.
 export async function getPlayForEdit(clubId: string, playId: string): Promise<PlayEditData | null> {
   const [play] = await db
-    .select({ id: plays.id, gameId: plays.gameId, notes: plays.notes })
+    .select({ id: plays.id, gameId: plays.gameId, notes: plays.notes, dnf: plays.dnf })
     .from(plays)
     .innerJoin(sessions, eq(plays.sessionId, sessions.id))
     .where(and(eq(plays.id, playId), eq(sessions.clubId, clubId), isNull(sessions.deletedAt)));
@@ -362,6 +371,24 @@ export async function getPlayForEdit(clubId: string, playId: string): Promise<Pl
     scoringDirection: rules.scoringDirection,
   };
 
+  // A DNF play has no rows in any result table to rehydrate - return the
+  // game/notes/rules defaults (so the edit form still knows which
+  // win-condition-specific fields to show if DNF gets unchecked) with
+  // otherwise-empty participant data.
+  if (play.dnf) {
+    return {
+      ...base,
+      participantIds: [],
+      scoresByPlayerId: {},
+      tiebreakersByPlayerId: {},
+      teamByPlayerId: {},
+      winningTeam: null,
+      cooperativeWon: null,
+      pickedPlayerId: null,
+      dnf: true,
+    };
+  }
+
   if (rules.winCondition === "leaderboard") {
     const rows = await db.select().from(leaderboardResults).where(eq(leaderboardResults.playId, playId));
     return {
@@ -375,6 +402,7 @@ export async function getPlayForEdit(clubId: string, playId: string): Promise<Pl
       winningTeam: null,
       cooperativeWon: null,
       pickedPlayerId: null,
+      dnf: false,
     };
   }
 
@@ -397,6 +425,7 @@ export async function getPlayForEdit(clubId: string, playId: string): Promise<Pl
       winningTeam: winningRow?.team ?? null,
       cooperativeWon: null,
       pickedPlayerId: null,
+      dnf: false,
     };
   }
 
@@ -416,6 +445,7 @@ export async function getPlayForEdit(clubId: string, playId: string): Promise<Pl
       winningTeam: null,
       cooperativeWon: outcomeRows.some((r) => r.won),
       pickedPlayerId: null,
+      dnf: false,
     };
   }
 
@@ -429,5 +459,6 @@ export async function getPlayForEdit(clubId: string, playId: string): Promise<Pl
     winningTeam: null,
     cooperativeWon: null,
     pickedPlayerId: picked?.playerId ?? null,
+    dnf: false,
   };
 }

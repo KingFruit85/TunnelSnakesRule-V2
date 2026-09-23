@@ -815,6 +815,52 @@ async function main() {
     console.log('results.ts getPlayForEdit OK (leaderboard rehydration, team rehydration, missing play)');
 
     // ------------------------------------------------------------------
+    // 8b. plays.dnf - a play marked "did not finish" has no rows in any
+    //    result table. Verifies getEventWinner labels it "DNF",
+    //    getSessionPlaySummaries surfaces dnf:true with a "DNF" summary,
+    //    getPlayForEdit rehydrates dnf:true with empty participant data,
+    //    and neither getClubStats.playCount nor
+    //    getGameStatsForClub.timesPlayed count it.
+    // ------------------------------------------------------------------
+    const playCountBeforeDnf = (await stats.getClubStats(club.id)).playCount;
+    const gameStatsBeforeDnf = await stats.getGameStatsForClub(club.id, gameLeaderboard.id);
+
+    const [dnfPlay] = await db
+      .insert(schema.plays)
+      .values({ sessionId: editSession.id, gameId: gameLeaderboard.id, dnf: true })
+      .returning();
+    fixtures.playIds.push(dnfPlay.id);
+
+    const dnfWinner = await results.getEventWinner(dnfPlay.id);
+    assertEqual(dnfWinner.winner, 'DNF', 'getEventWinner should return "DNF" for a play with dnf:true and no result rows');
+
+    const editSessionSummaries = await results.getSessionPlaySummaries(club.id, editSession.id);
+    const dnfSummary = editSessionSummaries.find((s) => s.playId === dnfPlay.id);
+    assert(dnfSummary, 'getSessionPlaySummaries should include the DNF play');
+    assertEqual(dnfSummary.summary, 'DNF', 'DNF play summary should read "DNF"');
+    assertEqual(dnfSummary.dnf, true, 'DNF play summary should carry dnf:true');
+
+    const dnfEdit = await results.getPlayForEdit(club.id, dnfPlay.id);
+    assert(dnfEdit, 'getPlayForEdit should find the DNF play');
+    assertEqual(dnfEdit.dnf, true, 'DNF edit data should carry dnf:true');
+    assertEqual(dnfEdit.gameId, gameLeaderboard.id, 'DNF edit data should still resolve the right game');
+    assertEqual(dnfEdit.participantIds.length, 0, 'DNF edit data should have no participants (no result rows exist)');
+
+    const playCountAfterDnf = (await stats.getClubStats(club.id)).playCount;
+    assertEqual(playCountAfterDnf, playCountBeforeDnf, 'getClubStats.playCount should not count a DNF play');
+
+    const gameStatsAfterDnf = await stats.getGameStatsForClub(club.id, gameLeaderboard.id);
+    assertEqual(
+      gameStatsAfterDnf.timesPlayed,
+      gameStatsBeforeDnf.timesPlayed,
+      'getGameStatsForClub.timesPlayed should not count a DNF play'
+    );
+
+    console.log(
+      'schema.ts plays.dnf OK (getEventWinner/getSessionPlaySummaries/getPlayForEdit handling + excluded from playCount/timesPlayed)'
+    );
+
+    // ------------------------------------------------------------------
     // 9. rules.ts / results.ts / games.ts - hidden_traitor: label
     //    resolution, a role-win play, and a "neither role won" play. New
     //    session so this section's plays don't affect section 6's

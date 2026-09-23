@@ -1,0 +1,1 @@
+ALTER TABLE "plays" ADD COLUMN "dnf" boolean DEFAULT false NOT NULL;

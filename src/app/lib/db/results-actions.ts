@@ -199,15 +199,21 @@ export async function recordPlayResults(formData: FormData) {
     throw new Error("Forbidden");
   }
 
-  const rules = await resolveEffectiveRules(clubId, gameId);
-  const checkedPlayers = parseCheckedPlayers(formData);
+  // A DNF play (started but not completed) has no rows in any result table -
+  // skip rule resolution and writeResultRows entirely rather than writing a
+  // play that has to fake a winner/score for something that never finished.
+  const dnf = formData.get("dnf")?.toString() === "true";
 
   const [play] = await db
     .insert(plays)
-    .values({ id: uuidv4(), sessionId, gameId, notes })
+    .values({ id: uuidv4(), sessionId, gameId, notes, dnf })
     .returning();
 
-  await writeResultRows(play.id, rules, checkedPlayers, formData);
+  if (!dnf) {
+    const rules = await resolveEffectiveRules(clubId, gameId);
+    const checkedPlayers = parseCheckedPlayers(formData);
+    await writeResultRows(play.id, rules, checkedPlayers, formData);
+  }
 
   revalidatePath(`/clubs/${clubId}/sessions/${sessionId}`);
   redirect(`/clubs/${clubId}/sessions/${sessionId}`);
@@ -251,15 +257,21 @@ export async function updatePlayResults(playId: string, formData: FormData) {
 
   // Only one of these three tables ever has rows for a given play; deleting
   // from all three is a no-op on the other two, and simpler than branching
-  // on the play's previous win condition to know which one to clear.
+  // on the play's previous win condition to know which one to clear. Also
+  // covers switching a DNF play back to a real result (or vice versa) -
+  // either way, whatever result rows existed before are cleared first.
   await db.delete(leaderboardResults).where(eq(leaderboardResults.playId, playId));
   await db.delete(teamResults).where(eq(teamResults.playId, playId));
   await db.delete(outcomeResults).where(eq(outcomeResults.playId, playId));
-  await db.update(plays).set({ gameId, notes }).where(eq(plays.id, playId));
 
-  const rules = await resolveEffectiveRules(clubId, gameId);
-  const checkedPlayers = parseCheckedPlayers(formData);
-  await writeResultRows(playId, rules, checkedPlayers, formData);
+  const dnf = formData.get("dnf")?.toString() === "true";
+  await db.update(plays).set({ gameId, notes, dnf }).where(eq(plays.id, playId));
+
+  if (!dnf) {
+    const rules = await resolveEffectiveRules(clubId, gameId);
+    const checkedPlayers = parseCheckedPlayers(formData);
+    await writeResultRows(playId, rules, checkedPlayers, formData);
+  }
 
   revalidatePath(`/clubs/${clubId}/sessions/${play.sessionId}`);
   redirect(`/clubs/${clubId}/sessions/${play.sessionId}`);

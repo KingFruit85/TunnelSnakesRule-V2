@@ -43,6 +43,13 @@
       "when": 1789929569803,
       "tag": "0005_cute_kulan_gath",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1790032479814,
+      "tag": "0006_silky_crystal",
+      "breakpoints": true
     }
   ]
 }

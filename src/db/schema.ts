@@ -155,6 +155,12 @@ export const plays = pgTable("plays", {
     .notNull()
     .references(() => games.id),
   notes: text("notes"),
+  // A DNF play has no rows in any of the three result tables below - the
+  // game was started but not completed, so there's no winner/score to
+  // record. Kept as a flag on the play itself rather than a per-player
+  // outcome, since "did not finish" describes the play, not any one
+  // participant's result.
+  dnf: boolean("dnf").notNull().default(false),
 });
 
 export const leaderboardResults = pgTable(
