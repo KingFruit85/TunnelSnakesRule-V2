@@ -19,6 +19,7 @@ export async function POST(request: Request): Promise<NextResponse> {
 
         return {
           allowedContentTypes: ["image/jpeg", "image/png", "image/gif"],
+          addRandomSuffix: true,
           tokenPayload: JSON.stringify({ clientPayload, userId }),
         };
       },
