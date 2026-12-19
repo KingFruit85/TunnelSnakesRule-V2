@@ -75,6 +75,22 @@ export async function addPlayerToClub(playerExternalId: string, clubId: string) 
   }
   await assertIsClubOwner(clubId, userId);
   const player = await resolvePlayerByExternalId(playerExternalId);
+  // Owning a club is not enough to add an arbitrary player to it - anyone
+  // can create a club (addNewClub), so without this an attacker could
+  // force-add any player whose Clerk id they've seen, which then unlocks
+  // renamePlayer/mergePlayer against that player (both only check
+  // membership in the caller's club). Only approve an actual pending
+  // request - except the owner adding themselves, which is how addNewClub
+  // seeds a new club's first member.
+  if (playerExternalId !== userId) {
+    const [request] = await db
+      .select()
+      .from(joinRequests)
+      .where(and(eq(joinRequests.playerId, player.id), eq(joinRequests.clubId, clubId)));
+    if (!request) {
+      throw new Error("No pending join request from that player");
+    }
+  }
   await db.insert(clubMembers).values({ playerId: player.id, clubId });
   await db
     .delete(joinRequests)

@@ -19,6 +19,7 @@ import { db } from "@/db/client";
 import {
   plays,
   sessions,
+  clubMembers,
   leaderboardResults,
   teamResults,
   outcomeResults,
@@ -45,6 +46,45 @@ function parseCheckedPlayers(formData: FormData): CheckedPlayerEntry[] {
     }
   }
   return entries;
+}
+
+// Every player id in the form is client-supplied (the player_<id> keys and
+// participant values) - without this a member could write result rows for
+// any player in the system, not just their own club's. Allowed: current
+// members of the club, plus (on edit) anyone already recorded on this play,
+// so a past participant who has since left the club still round-trips.
+async function assertParticipantsAllowed(
+  clubId: string,
+  formData: FormData,
+  checkedPlayers: CheckedPlayerEntry[],
+  existingPlayId?: string
+) {
+  const submitted = new Set([
+    ...checkedPlayers.map((e) => e.playerId),
+    ...formData.getAll("participant").map((id) => id.toString()),
+  ]);
+  if (submitted.size === 0) return;
+
+  const members = await db
+    .select({ playerId: clubMembers.playerId })
+    .from(clubMembers)
+    .where(eq(clubMembers.clubId, clubId));
+  const allowed = new Set(members.map((m) => m.playerId));
+
+  if (existingPlayId) {
+    const existing = await Promise.all([
+      db.select({ playerId: leaderboardResults.playerId }).from(leaderboardResults).where(eq(leaderboardResults.playId, existingPlayId)),
+      db.select({ playerId: teamResults.playerId }).from(teamResults).where(eq(teamResults.playId, existingPlayId)),
+      db.select({ playerId: outcomeResults.playerId }).from(outcomeResults).where(eq(outcomeResults.playId, existingPlayId)),
+    ]);
+    for (const row of existing.flat()) allowed.add(row.playerId);
+  }
+
+  for (const id of submitted) {
+    if (!allowed.has(id)) {
+      throw new Error("Results can only be recorded for members of this club");
+    }
+  }
 }
 
 // Shared by recordPlayResults (new play) and updatePlayResults (replace an
@@ -203,6 +243,10 @@ export async function recordPlayResults(formData: FormData) {
   // skip rule resolution and writeResultRows entirely rather than writing a
   // play that has to fake a winner/score for something that never finished.
   const dnf = formData.get("dnf")?.toString() === "true";
+  const checkedPlayers = parseCheckedPlayers(formData);
+  if (!dnf) {
+    await assertParticipantsAllowed(clubId, formData, checkedPlayers);
+  }
 
   const [play] = await db
     .insert(plays)
@@ -211,7 +255,6 @@ export async function recordPlayResults(formData: FormData) {
 
   if (!dnf) {
     const rules = await resolveEffectiveRules(clubId, gameId);
-    const checkedPlayers = parseCheckedPlayers(formData);
     await writeResultRows(play.id, rules, checkedPlayers, formData);
   }
 
@@ -255,6 +298,12 @@ export async function updatePlayResults(playId: string, formData: FormData) {
     throw new Error("Forbidden");
   }
 
+  const dnf = formData.get("dnf")?.toString() === "true";
+  const checkedPlayers = parseCheckedPlayers(formData);
+  if (!dnf) {
+    await assertParticipantsAllowed(clubId, formData, checkedPlayers, playId);
+  }
+
   // Only one of these three tables ever has rows for a given play; deleting
   // from all three is a no-op on the other two, and simpler than branching
   // on the play's previous win condition to know which one to clear. Also
@@ -264,12 +313,10 @@ export async function updatePlayResults(playId: string, formData: FormData) {
   await db.delete(teamResults).where(eq(teamResults.playId, playId));
   await db.delete(outcomeResults).where(eq(outcomeResults.playId, playId));
 
-  const dnf = formData.get("dnf")?.toString() === "true";
   await db.update(plays).set({ gameId, notes, dnf }).where(eq(plays.id, playId));
 
   if (!dnf) {
     const rules = await resolveEffectiveRules(clubId, gameId);
-    const checkedPlayers = parseCheckedPlayers(formData);
     await writeResultRows(playId, rules, checkedPlayers, formData);
   }
 
