@@ -128,6 +128,16 @@ export async function getSessionDetails(id: string, clubId: string): Promise<Gam
   return Promise.all(rows.map(toGameSession));
 }
 
+// Used by api/session/upload/route.ts to authorize an upload BEFORE issuing
+// a Blob client token, so a non-member never gets to put a file in storage.
+export async function sessionBelongsToClub(sessionId: string, clubId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ id: sessions.id })
+    .from(sessions)
+    .where(and(eq(sessions.id, sessionId), eq(sessions.clubId, clubId), isNull(sessions.deletedAt)));
+  return Boolean(row);
+}
+
 export async function addImageToSession(blobUri: string, sessionId: string, clubId: string) {
   // Constrained by clubId as well as sessionId: the caller (api/session/upload/route.ts)
   // checks membership against the clubId it was handed, which is a separate value from

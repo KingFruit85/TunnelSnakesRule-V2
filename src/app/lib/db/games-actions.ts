@@ -9,7 +9,7 @@ import { revalidatePath } from "next/cache";
 import { v4 as uuidv4 } from "uuid";
 import { auth } from "@clerk/nextjs/server";
 import { db } from "@/db/client";
-import { games, clubGameVariants, plays } from "@/db/schema";
+import { games, clubGameVariants, plays, sessions } from "@/db/schema";
 import { WIN_CONDITION_UI_TO_DB, SCORING_DIRECTION_UI_TO_DB } from "./games";
 import { checkIfPlayerIsClubMember } from "./players";
 import { checkIfPlayerIsClubOwner } from "./clubs";
@@ -82,6 +82,28 @@ export async function addNewBoardGame(formData: FormData) {
   redirect(`/clubs/${clubId}`);
 }
 
+// The games catalog is shared across clubs, but anyone can become a club
+// owner (addNewClub), so "caller owns some club" is no real barrier. A
+// rename or merge that would change what OTHER clubs see - their recorded
+// plays or their rule variants - must be refused rather than applied on
+// that club's behalf without its owner ever being involved.
+async function assertGameNotUsedOutsideClub(gameId: string, clubId: string) {
+  const [outsidePlay] = await db
+    .select({ id: plays.id })
+    .from(plays)
+    .innerJoin(sessions, eq(plays.sessionId, sessions.id))
+    .where(and(eq(plays.gameId, gameId), ne(sessions.clubId, clubId)))
+    .limit(1);
+  const [outsideVariant] = await db
+    .select({ clubId: clubGameVariants.clubId })
+    .from(clubGameVariants)
+    .where(and(eq(clubGameVariants.gameId, gameId), ne(clubGameVariants.clubId, clubId)))
+    .limit(1);
+  if (outsidePlay || outsideVariant) {
+    throw new Error("This game is also used by other clubs, so it can't be renamed or merged from here");
+  }
+}
+
 export async function renameGame(gameId: string, clubId: string, name: string) {
   const { userId } = await auth();
   if (!userId) {
@@ -91,6 +113,7 @@ export async function renameGame(gameId: string, clubId: string, name: string) {
   if (!isOwner) {
     throw new Error("Forbidden");
   }
+  await assertGameNotUsedOutsideClub(gameId, clubId);
   const trimmed = name.trim();
   if (!trimmed) {
     throw new Error("Game name cannot be empty");
@@ -112,23 +135,9 @@ export async function mergeGame(fromId: string, toId: string, clubId: string) {
     throw new Error("Forbidden");
   }
 
-  // Unlike the shared `games` catalog row itself (any club owner is already
-  // intended to rename/merge it - the catalog is global by design), a
-  // club_game_variants row is genuinely private to one club: it's how that
-  // club overrides a game's rules without affecting anyone else. Without
-  // this check, merging would silently reassign or delete another club's
-  // rule customization as a side effect of a request that club never made
-  // or consented to. Reject up front rather than mutating a third party's
-  // data - same pattern as mergePlayer's cross-club rejection.
-  const outsideVariants = await db
-    .select({ clubId: clubGameVariants.clubId })
-    .from(clubGameVariants)
-    .where(and(eq(clubGameVariants.gameId, fromId), ne(clubGameVariants.clubId, clubId)));
-  if (outsideVariants.length > 0) {
-    throw new Error(
-      "Cannot merge a game that has rule customizations in other clubs - resolve those manually first"
-    );
-  }
+  // Covers both other clubs' plays (the UPDATE below is not club-scoped)
+  // and their private club_game_variants rule customizations.
+  await assertGameNotUsedOutsideClub(fromId, clubId);
 
   // plays.gameId is a plain foreign key (not part of a composite primary
   // key), so every play can move over in one statement - no collision to
